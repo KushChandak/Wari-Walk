@@ -1,15 +1,47 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { AppState, Image, Linking, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Asset } from "expo-asset";
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { STOPS } from "./stops";
+import { STORIES } from "./stories";
+import { useDailySteps } from "./useDailySteps";
+import SetupScreen from "./SetupScreen";
+import DindiScreen from "./DindiScreen";
+import { parseJoinCode } from "./dindi";
 
 const GREEN = "#1E5B43", SAFFRON = "#FFB347", INK = "#1F2A24";
+const SETUP_KEY = "wari-walk/setup";
+const HEARD_KEY = "wari-walk/heard";
 const MAP = require("./assets/wari/map.jpg");
 const WALKER = require("./assets/wari/walker.png");
 const END = STOPS[STOPS.length - 1].km;
-const FAMILY = [
-  { name: ["स्नेहा", "Sneha"], role: ["नात", "Granddaughter"], km: 82, color: SAFFRON },
-  { name: ["अमोल", "Amol"], role: ["मुलगा", "Son"], km: 68, color: "#9CCBE0" },
-];
+const START_KM = 0; // the walker starts at Alandi, the first stop
+const KM_PER_STEP = 0.0007; // 0.7 m per step, about 1,400 steps per km
+
+// Local date as YYYY-MM-DD (not UTC, so the day changes at local midnight)
+function localDateString(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// Day 1 is the day the Wari started (setup was finished)
+function daysSince(startDate, todayStr) {
+  if (!startDate) return 1;
+  const [sy, sm, sd] = startDate.split("-").map(Number);
+  const [ty, tm, td] = todayStr.split("-").map(Number);
+  const start = new Date(sy, sm - 1, sd);
+  const today = new Date(ty, tm - 1, td);
+  return Math.max(1, Math.round((today - start) / 86400000) + 1);
+}
+
+// expo-audio's player.replace() on Android needs a resolved { uri } source, not a require() number
+function audioSource(moduleId) {
+  const asset = Asset.fromModule(moduleId);
+  return { uri: asset.localUri ?? asset.uri, assetId: moduleId };
+}
 
 // Where the walker stands on the road for a given distance
 function roadPoint(km) {
@@ -24,19 +56,175 @@ function roadPoint(km) {
 
 export default function App() {
   // State: when any of these change, the screen redraws
-  const [km, setKm] = useState(65);
+  const [demoKm, setDemoKm] = useState(0); // extra distance from the demo button
   const [mr, setMr] = useState(true);
   const [tab, setTab] = useState(0);
   const [card, setCard] = useState(null);
+  const [storyIndex, setStoryIndex] = useState(0);
+  const [heard, setHeard] = useState([]); // ids of stories that have been listened to
   const [walking, setWalking] = useState(false);
+  const [setup, setSetup] = useState("loading"); // "loading" | "needed" | "done"
+  const [startDate, setStartDate] = useState(null); // YYYY-MM-DD, set when setup is first finished
+  const [today, setToday] = useState(localDateString()); // refreshed when the app comes back to the foreground
+  const [joinCode, setJoinCode] = useState(null); // invite code from a dindi link, waiting to be joined
   const scroll = useRef(null);
+  const loadedStory = useRef(null); // id of the story currently loaded in the audio player
+  const player = useAudioPlayer(null);
+  const audioStatus = useAudioPlayerStatus(player);
   const { width, height } = useWindowDimensions();
+  const { steps, totalSteps, status: stepStatus, canAskAgain, retry: retrySteps } = useDailySteps(setup === "done");
+  const totalStepsRef = useRef(totalSteps);
+  totalStepsRef.current = totalSteps;
+
+  // First launch: show the setup screen until it has been completed once
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem(SETUP_KEY)
+      .then((raw) => {
+        if (!alive) return;
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved.lang === "en") setMr(false);
+          if (saved.done) {
+            let sd = saved.startDate;
+            if (!sd) {
+              // Older installs finished setup before startDate existed: start counting today
+              sd = localDateString();
+              AsyncStorage.setItem(SETUP_KEY, JSON.stringify({ ...saved, startDate: sd })).catch(() => {});
+            }
+            setStartDate(sd);
+          }
+          setSetup(saved.done ? "done" : "needed");
+        } else {
+          setSetup("needed");
+        }
+      })
+      .catch(() => {
+        if (alive) setSetup("needed");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Refresh the day count when the app comes back to the foreground (e.g. next morning)
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") setToday(localDateString());
+    });
+    return () => sub.remove();
+  }, []);
+
+  // A dindi invite link opened the app: wariwalk://join/<code> or https://<server>/join/<code>
+  useEffect(() => {
+    const handle = (url) => {
+      const code = parseJoinCode(url);
+      if (code) setJoinCode(code);
+    };
+    Linking.getInitialURL()
+      .then((url) => {
+        if (url) handle(url);
+      })
+      .catch(() => {});
+    const sub = Linking.addEventListener("url", (event) => handle(event.url));
+    return () => sub.remove();
+  }, []);
+
+  // When an invite code arrives, show the Dindi tab so the join card is visible
+  useEffect(() => {
+    if (joinCode && setup === "done") setTab(2);
+  }, [joinCode, setup]);
+
+  // Load the stories that were already heard, and let audio play on silent mode
+  useEffect(() => {
+    AsyncStorage.getItem(HEARD_KEY)
+      .then((raw) => {
+        if (raw) setHeard(JSON.parse(raw));
+      })
+      .catch(() => {});
+    setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+  }, []);
+
+  // Mark a story as heard (stamp) and save it
+  function markHeard(id) {
+    setHeard((old) => {
+      if (old.includes(id)) return old;
+      const next = [...old, id];
+      AsyncStorage.setItem(HEARD_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }
+
+  // When a story finishes playing, give its stamp
+  useEffect(() => {
+    if (!audioStatus?.didJustFinish) return;
+    if (card === null || card === "about") return;
+    const story = STORIES[card]?.[storyIndex];
+    if (story) markHeard(story.id);
+  }, [audioStatus?.didJustFinish]);
+
+  function openStop(i) {
+    setStoryIndex(0);
+    setCard(i);
+  }
+
+  function closeCard() {
+    player.pause();
+    loadedStory.current = null;
+    setCard(null);
+  }
+
+  function playStory(stopIdx, idx) {
+    const story = STORIES[stopIdx][idx];
+    setStoryIndex(idx);
+    loadedStory.current = story.id;
+    player.replace(audioSource(story.audio));
+    player.play();
+  }
+
+  function togglePlay() {
+    if (card === null || card === "about") return;
+    const story = STORIES[card][storyIndex];
+    if (audioStatus?.playing) {
+      player.pause();
+      return;
+    }
+    if (loadedStory.current !== story.id) {
+      loadedStory.current = story.id;
+      player.replace(audioSource(story.audio));
+      player.play();
+      return;
+    }
+    if (audioStatus?.didJustFinish || (audioStatus?.duration > 0 && audioStatus.currentTime >= audioStatus.duration - 0.2)) {
+      player.seekTo(0);
+    }
+    player.play();
+  }
+
+  // Save the setup result, then enter the app. The first finish sets the Wari start date.
+  function finishSetup() {
+    const sd = startDate || localDateString();
+    const data = { done: true, lang: mr ? "mr" : "en", pilgrimage: "pandharpur", startDate: sd };
+    setStartDate(sd);
+    setSetup("done");
+    AsyncStorage.setItem(SETUP_KEY, JSON.stringify(data)).catch(() => {});
+  }
+
+  // Remember the language when it is switched in the app (keep the start date)
+  function toggleLang() {
+    const next = !mr;
+    setMr(next);
+    const data = { done: true, lang: next ? "mr" : "en", pilgrimage: "pandharpur", startDate: startDate || localDateString() };
+    AsyncStorage.setItem(SETUP_KEY, JSON.stringify(data)).catch(() => {});
+  }
 
   const lang = mr ? 0 : 1;
+  const days = daysSince(startDate, today);
   const T = (m, e) => (mr ? m : e);
   const N = (n) => (mr ? String(n).replace(/\d/g, (d) => "०१२३४५६७८९"[d]) : String(n));
+  // All steps ever counted move the walker along the road (today's steps are shown in the pill)
+  const km = Math.min(END, START_KM + totalSteps * KM_PER_STEP + demoKm);
   const next = STOPS.findIndex((s) => s.km > km); // -1 when finished
-  const steps = Math.round(6240 + ((km - 65) / 9) * 6060); // sample number for now
 
   // Map units (360 wide) to screen pixels
   const s = width / 360;
@@ -50,19 +238,29 @@ export default function App() {
     if (!walking) return;
     const goal = STOPS[next].km;
     const timer = setInterval(() => {
-      setKm((old) => Math.min(goal, old + 0.2));
+      setDemoKm((old) => {
+        const current = START_KM + totalStepsRef.current * KM_PER_STEP + old;
+        if (current >= goal) return old;
+        return old + Math.min(0.2, goal - current);
+      });
     }, 30);
     return () => clearInterval(timer);
   }, [walking]);
 
+  // Follow the walker, and open the story when a new stop is reached
+  const prevKm = useRef(km);
   useEffect(() => {
     follow();
-    const reached = STOPS.findIndex((stop) => stop.km === km);
-    if (walking && reached >= 0) {
+    const reached = STOPS.findIndex((stop) => stop.km > prevKm.current && stop.km <= km);
+    prevKm.current = km;
+    if (reached >= 0) {
       setWalking(false);
-      setCard(reached);
+      openStop(reached);
     }
   }, [km]);
+
+  if (setup === "loading") return <View style={styles.screen} />;
+  if (setup === "needed") return <SetupScreen mr={mr} setMr={setMr} onFinish={finishSetup} />;
 
   function mapScreen() {
     return (
@@ -83,7 +281,7 @@ export default function App() {
                 <View key={stop.name[1]}>
                   <View style={[place(stop.x - 24, stop.y - 24, 48, 48), styles.circle, { borderRadius: 24 * s }, done && { backgroundColor: GREEN }]} />
                   <Image source={stop.art} resizeMode="contain" style={place(stop.x - size / 2, stop.y - (size === 76 ? 62 : 108), size, size)} />
-                  <Pressable onPress={() => done && setCard(i)} style={[place(lx, ly, 118, 42), styles.label, done && styles.labelDone, i === next && styles.labelNext]}>
+                  <Pressable onPress={() => done && openStop(i)} style={[place(lx, ly, 118, 42), styles.label, done && styles.labelDone, i === next && styles.labelNext]}>
                     <Text style={[styles.labelName, done && styles.white, { fontSize: 15 * s }]}>{stop.name[lang]}</Text>
                     <Text style={[done && styles.white, { fontSize: 9 * s }]}>
                       {i === next ? `${N(Math.ceil(stop.km - km))} ${T("किमी बाकी", "km to go")}` : `${done ? "✓ " : ""}${N(stop.km)} ${T("किमी", "km")}`}
@@ -104,14 +302,26 @@ export default function App() {
             <Text style={styles.topText}>{next < 0 ? T("वारी पूर्ण!", "Wari complete!") : `${T("पुढचे गाव", "Next village")}: ${STOPS[next].name[lang]}`}</Text>
             <Text style={styles.topText}>{N(Math.floor(km))}/{N(END)} {T("किमी", "km")}</Text>
           </View>
-          <Text style={styles.topText}>🚩{N(12)}{"\n"}{T("दिवस", "days")}</Text>
+          <Text style={styles.topText}>🚩{N(days)}{"\n"}{T("दिवस", "days")}</Text>
         </View>
 
         <View style={styles.footer} pointerEvents="box-none">
           <View style={styles.pill}>
-            <Text style={styles.steps}>👣 {N(steps)} <Text style={styles.small}>{T("पावले आज", "steps today")}</Text></Text>
+            {stepStatus === "counting" ? (
+              <Text style={styles.steps}>👣 {N(steps)} <Text style={styles.small}>{T("पावले आज", "steps today")}</Text></Text>
+            ) : stepStatus === "checking" ? (
+              <Text style={styles.stepNote}>{T("पावले मोजत आहे…", "Checking step counter…")}</Text>
+            ) : stepStatus === "denied" ? (
+              <Pressable onPress={() => (canAskAgain ? retrySteps() : Linking.openSettings())}>
+                <Text style={styles.stepNote}>
+                  {canAskAgain ? T("पावलांची परवानगी द्या", "Allow step counting") : T("सेटिंग्जमध्ये परवानगी द्या", "Allow steps in Settings")}
+                </Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.stepNote}>{T("पावले मोजणे या फोनवर उपलब्ध नाही", "Step counter not available on this phone")}</Text>
+            )}
           </View>
-          <Pressable style={styles.lang} onPress={() => setMr(!mr)}><Text style={styles.greenText}>{T("EN", "म")}</Text></Pressable>
+          <Pressable style={styles.lang} onPress={toggleLang}><Text style={styles.greenText}>{T("EN", "म")}</Text></Pressable>
           <Pressable style={styles.demo} onPress={() => next >= 0 && setWalking(true)}><Text>{T("डेमो: चालत राहा", "Demo: walk ahead")}</Text></Pressable>
         </View>
       </View>
@@ -124,39 +334,15 @@ export default function App() {
         <Text style={styles.heading}>{T("गोष्टी आणि शिक्के", "Stories and stamps")}</Text>
         {STOPS.map((stop, i) => {
           const open = stop.km <= km;
+          const stamps = STORIES[i].filter((s) => heard.includes(s.id)).length;
           return (
-            <Pressable key={stop.name[1]} disabled={!open} onPress={() => setCard(i)} style={[styles.row, !open && { opacity: 0.4 }]}>
+            <Pressable key={stop.name[1]} disabled={!open} onPress={() => openStop(i)} style={[styles.row, !open && { opacity: 0.4 }]}>
               <Image source={stop.art} resizeMode="contain" style={{ width: 56, height: 56 }} />
               <Text style={styles.rowName}>{stop.name[lang]}</Text>
-              <Text>{open ? "▶" : "🔒"}</Text>
+              <Text style={styles.stampCount}>{open ? `✓ ${N(stamps)}/${N(3)}` : "🔒"}</Text>
             </Pressable>
           );
         })}
-      </ScrollView>
-    );
-  }
-
-  function dindiScreen() {
-    return (
-      <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.heading}>{T("आपली दिंडी", "Our dindi")}</Text>
-        <View style={styles.total}>
-          <Text style={styles.white}>{T("आपण मिळून चाललो", "Walked together")}</Text>
-          <Text style={[styles.white, styles.totalKm]}>{N(Math.floor(km) + FAMILY[0].km + FAMILY[1].km)} {T("किमी", "km")}</Text>
-        </View>
-        {FAMILY.map((f) => (
-          <View key={f.name[1]} style={styles.member}>
-            <View style={styles.row2}>
-              <View style={[styles.avatar, { backgroundColor: f.color }]}><Text style={styles.labelName}>{f.name[lang][0]}</Text></View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowName}>{f.name[lang]}</Text>
-                <Text>{f.role[lang]}</Text>
-              </View>
-              <Text style={styles.rowName}>{N(f.km)} {T("किमी", "km")}</Text>
-            </View>
-            <View style={styles.bar}><View style={[styles.fill, { width: `${(f.km / END) * 100}%` }]} /></View>
-          </View>
-        ))}
       </ScrollView>
     );
   }
@@ -166,7 +352,13 @@ export default function App() {
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
-      {tab === 0 ? mapScreen() : tab === 1 ? storyScreen() : dindiScreen()}
+      {tab === 0 ? (
+        mapScreen()
+      ) : tab === 1 ? (
+        storyScreen()
+      ) : (
+        <DindiScreen mr={mr} km={km} endKm={END} joinCode={joinCode} onJoinHandled={() => setJoinCode(null)} />
+      )}
 
       <View style={styles.tabs}>
         {tabs.map(([icon, m, e], i) => (
@@ -177,20 +369,44 @@ export default function App() {
         ))}
       </View>
 
-      {/* Card that slides up for a story, or for About */}
-      <Modal visible={card !== null} transparent animationType="slide" onRequestClose={() => setCard(null)}>
+      {/* Card that slides up for a stop's stories, or for About */}
+      <Modal visible={card !== null} transparent animationType="slide" onRequestClose={closeCard}>
         <View style={styles.shade}>
           <View style={styles.sheet}>
             {card === "about" ? (
-              <Text style={styles.story}>Art: AI generated, Microsoft Fluent Emoji (MIT). Map: @svg-maps/india (CC BY 4.0).</Text>
+              <>
+                <Text style={styles.story}>Art: AI generated, Microsoft Fluent Emoji (MIT). Map: @svg-maps/india (CC BY 4.0).{"\n\n"}Story audio: Sarvam AI Bulbul TTS (Marathi, voice neha_mr_narration).</Text>
+                <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("बंद करा", "Close")}</Text></Pressable>
+              </>
             ) : card !== null && (
               <>
-                <Image source={STOPS[card].art} resizeMode="contain" style={{ width: 170, height: 170 }} />
+                <Image source={STOPS[card].art} resizeMode="contain" style={{ width: 110, height: 110 }} />
                 <Text style={styles.heading}>{STOPS[card].name[lang]}</Text>
-                <Text style={styles.story}>{STOPS[card].story[lang]}</Text>
+                <ScrollView style={{ alignSelf: "stretch", flexShrink: 1 }} contentContainerStyle={{ gap: 10 }}>
+                  {STORIES[card].map((s, i) => {
+                    const active = i === storyIndex;
+                    const playingThis = active && audioStatus?.playing;
+                    return (
+                      <Pressable key={s.id} onPress={() => playStory(card, i)} style={[styles.storyRow, active && styles.storyRowActive]}>
+                        <Text style={[styles.storyRowLabel, active && styles.white]}>{s.label[lang]}</Text>
+                        <Text style={[styles.storyRowIcon, active && styles.white]}>
+                          {heard.includes(s.id) ? "✓ " : ""}{playingThis ? "⏸" : "▶"}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Text style={styles.story}>{STORIES[card][storyIndex].text}</Text>
+                  {!mr && <Text style={styles.note}>Story text and audio are in Marathi.</Text>}
+                </ScrollView>
+                <View style={styles.audioBar}>
+                  <View style={[styles.audioFill, { width: `${audioStatus?.duration ? Math.min(100, (audioStatus.currentTime / audioStatus.duration) * 100) : 0}%` }]} />
+                </View>
+                <Pressable style={styles.playBtn} onPress={togglePlay}>
+                  <Text style={styles.playText}>{audioStatus?.playing ? T("⏸ थांबा", "⏸ Pause") : T("▶ ऐका", "▶ Listen")}</Text>
+                </Pressable>
+                <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("बंद करा", "Close")}</Text></Pressable>
               </>
             )}
-            <Pressable style={styles.close} onPress={() => setCard(null)}><Text style={[styles.white, styles.rowText]}>{T("बंद करा", "Close")}</Text></Pressable>
           </View>
         </View>
       </Modal>
@@ -214,6 +430,7 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 8, left: 12, right: 12, alignItems: "center", gap: 8 },
   pill: { backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 40, paddingHorizontal: 20 },
   steps: { fontSize: 36, fontWeight: "bold", color: INK },
+  stepNote: { fontSize: 16, fontWeight: "bold", color: INK, paddingVertical: 8 },
   small: { fontSize: 16 },
   lang: { alignSelf: "flex-end", backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 8 },
   greenText: { color: GREEN, fontWeight: "bold" },
@@ -225,15 +442,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14, borderWidth: 2, borderColor: GREEN, borderRadius: 18, padding: 8 },
   rowName: { flex: 1, fontSize: 19, fontWeight: "bold", color: INK },
   rowText: { fontSize: 19, fontWeight: "bold" },
-  total: { backgroundColor: GREEN, borderRadius: 22, padding: 14, alignItems: "center" },
-  totalKm: { fontSize: 40, fontWeight: "bold" },
-  member: { borderWidth: 2, borderColor: "#d5ddd6", borderRadius: 22, padding: 12, gap: 10 },
-  row2: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  bar: { height: 10, borderRadius: 5, backgroundColor: "#ddd", overflow: "hidden" },
-  fill: { height: 10, backgroundColor: GREEN },
   shade: { flex: 1, justifyContent: "flex-end", backgroundColor: "#0006" },
-  sheet: { backgroundColor: "white", borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36, alignItems: "center", gap: 10 },
-  story: { fontSize: 18, textAlign: "center", color: INK },
+  sheet: { backgroundColor: "white", borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36, alignItems: "center", gap: 10, maxHeight: "90%" },
+  story: { fontSize: 18, lineHeight: 28, textAlign: "center", color: INK },
+  note: { fontSize: 14, textAlign: "center", color: "#666" },
+  storyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 2, borderColor: GREEN, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
+  storyRowActive: { backgroundColor: GREEN },
+  storyRowLabel: { fontSize: 18, fontWeight: "bold", color: INK },
+  storyRowIcon: { fontSize: 18, fontWeight: "bold", color: GREEN },
+  audioBar: { alignSelf: "stretch", height: 8, borderRadius: 4, backgroundColor: "#ddd", overflow: "hidden" },
+  audioFill: { height: 8, backgroundColor: GREEN },
+  playBtn: { alignSelf: "stretch", alignItems: "center", backgroundColor: SAFFRON, borderWidth: 2, borderColor: INK, borderRadius: 30, padding: 14 },
+  playText: { fontSize: 19, fontWeight: "bold", color: INK },
+  stampCount: { fontSize: 16, fontWeight: "bold", color: GREEN },
   close: { alignSelf: "stretch", alignItems: "center", backgroundColor: GREEN, borderRadius: 30, padding: 14 },
 });

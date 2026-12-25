@@ -75,12 +75,23 @@ As checked on 24 December:
 - Fallback: count only while the app is open.
 - She must carry her phone and allow activity permission.
 
+## Dindi (shared group) — Flask server
+
+- Server code lives in `D:\kush\projects\wari-walk-server\` (`app.py`, SQLite `dindi.db`, `test_server.py`, `README.md` with PythonAnywhere deploy steps). Hosted at `https://jeeduel.pythonanywhere.com`.
+- App client: `dindi.js` (server URL constant `DINDI_SERVER`, device id + name in AsyncStorage key `wari-walk/dindi`, API calls, `parseJoinCode`). UI: `DindiScreen.js`.
+- Flow: "Add people" → asks name once → `POST /api/dindi/invite` → `Share.share` with `https://<server>/join/<code>` (WhatsApp etc.). Link opens a landing page with an "Open Wari Walk" button (`wariwalk://join/<code>`). App parses the code (`Linking.getInitialURL` + `url` event), looks up the referrer, asks for a name, `POST /api/dindi/join` → two-way link: joiner is added to referrer's dindi and referrer to joiner's dindi.
+- Voice cheers: each member card has "Hear cheer" (plays latest received cheer, marks heard when finished) and "Reply" (records up to 15 s with `expo-audio` recorder, uploads multipart to `POST /api/dindi/cheer`, stored as BLOB in SQLite, max 2 MB, deleted after 30 days). Cheers polled every 15 s while Dindi tab is open.
+- Each user has a permanent 8-char invite code. A dindi = self + everyone linked to them. Only `name`, `km` and voice cheers are stored.
+- `app.json` has `"scheme": "wariwalk"` and `expo-audio` with `recordAudioAndroid: true`; `android/app/src/main/AndroidManifest.xml` has the VIEW/BROWSABLE intent filter and `RECORD_AUDIO` permission (debug APK rebuilt with both).
+- Tested: 14 server unit tests pass; full two-device invite/join/cheer flow on web (Playwright with fake mic); deep link on the real phone reached the server lookup.
+- **Hosted server needs the updated `app.py` uploaded** (cheers endpoints were added after the first deploy) and the web app reloaded.
+
 ## Next steps
 
-1. Confirm the blank Expo app runs.
-2. **Step test:** make a development build, start tracking, close the app, walk 100 steps, reopen and compare.
-3. Save progress with AsyncStorage.
-4. Build the map screen, then stories with audio, then the Dindi tab (sample data is fine for a demo).
+1. Upload updated `app.py` to PythonAnywhere and reload the web app.
+2. **Step test:** install the debug APK, start tracking, close the app, walk 100 steps, reopen and compare.
+3. Test the Dindi flow on two real phones (share link on WhatsApp → open → join → both see each other → send/hear a voice cheer).
+4. Build the release APK (standalone, JS + 42 MP3s bundled).
 5. Record a demo video.
 
 ## To check
