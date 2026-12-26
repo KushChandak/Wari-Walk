@@ -1,4 +1,3 @@
-[README (1).md](https://github.com/user-attachments/files/36863951/README.1.md)
 # Wari Walk
 
 A walking app for elders that turns a daily walk into a virtual Pandharpur Wari, from Alandi to Pandharpur.
