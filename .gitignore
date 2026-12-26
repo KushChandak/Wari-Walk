@@ -50,3 +50,12 @@ yarn-error.*
 
 # Python
 __pycache__/
+
+# server runtime files
+server/dubbing.db
+server/dubbed/
+server/audio/
+
+# Wari Walk tests and TTS cache
+tests/node_modules/
+server/tts_cache/

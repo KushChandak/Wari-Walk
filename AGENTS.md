@@ -104,6 +104,26 @@ As checked on 24 December:
 - Tested locally with real Sarvam Dubbing (Pune story 1 & 2 in Hindi, ~₹32): job completes in ~40–70 s, exports appear ~30 s later, MP3 ~220 KB for 37 s. Web Playwright test passed (processing → done → Hindi text + audio, no errors).
 - **Not yet uploaded to PythonAnywhere** — needs the new `app.py`, `requirements.txt`, `stories_manifest.json`, `audio_mr.zip` (unzip to `audio/mr/`), WSGI env vars, reload.
 
+## Kedarnath Yatra (added)
+
+- Second pilgrimage selectable in Setup: **Kedarnath** (Haridwar → Rishikesh → Devprayag → Srinagar → Rudraprayag → Ukhimath → Guptkashi → Sonprayag → Gaurikund → Kedarnath, ~221 km).
+- Data: `kedarnath_stops.js`, `kedarnath_stories.js` (10 stops × 3 Marathi stories = 30), `kedarnath_story_labels.js` (11 languages), `pilgrimages.js` (shared config for both yatras), `river_frames.js`.
+- Audio: 30 MP3s in `assets/audio/k01_haridwar ... k10_kedarnath`, generated with Bulbul (`neha_mr_narration`). Text files in `stories/k01_haridwar ... k10_kedarnath`.
+- Map: `assets/wari/kedarnath_map.jpg` (720×3000) with climate zones — tropical plains at the bottom, pine forest in the middle, snow/alpine and Kedarnath temple at the top. Stop icons `art_ked_*.png`, setup card `setup-kedarnath.png`.
+- River animation: 8 looping wave frames per map (`river_waves_0..7.png` for Pandharpur, `kedarnath_river_0..7.png` for Kedarnath), cycled by `RiverWaves` in `App.js` every 160 ms.
+- Progress is stored separately per yatra (`wari-walk/steps/kedarnath`, `wari-walk/heard/kedarnath`); Pandharpur keeps the old keys.
+- About sheet (ⓘ) → **Change yatra** switches between Pandharpur and Kedarnath without losing the other's progress.
+- Dubbing for Kedarnath uses the same `/api/stories/dub` flow; the server needs the Kedarnath audio + manifest entries to actually dub them (otherwise the app falls back to Marathi audio).
+- Server dubbing add-on is in `server/`: `dubbing.py` (drop-in Flask blueprint), `stories_manifest.json` (all 72 stories), `build_manifest.py`, `prepare_audio.py`, `test_dubbing.py`, `README.md` with PythonAnywhere steps.
+- When dubbing fails, the app now shows a clear fallback note and a **Play Marathi audio (dubbing unavailable)** button instead of just "Listen in Marathi".
+
+## Recap and completion
+
+- When `km` reaches the end, the final stop's story opens; closing it shows the recap panel: steps walked, distance, destination reached, days, stamps, plus **See stories**, **Open Dindi**, **Walk again** (reset with confirm), **Back to map**.
+- A badge appears on the Dindi tab when the yatra completes; the Dindi screen shows a completion notice.
+- The map footer shows a **🏁 Yatra complete!** button after completion to reopen the recap.
+- Story sheet has an **All stories** button to jump back to the stories tab.
+
 ## Next steps
 
 1. Upload to PythonAnywhere: `app.py`, `requirements.txt`, `stories_manifest.json`, `audio_mr.zip` (unzip to `audio/mr/`), add `SARVAM_API_KEY` + `DUB_BUDGET_MINUTES` to the WSGI file, `pip install --user -r requirements.txt`, reload. Then test a Hindi story on the phone.

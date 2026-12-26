@@ -4,20 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
 import { useFonts } from "expo-font";
 import { LANGUAGES, languageInfo, makeT } from "./i18n";
+import { PILGRIMAGES, PILGRIMAGE_IDS } from "./pilgrimages";
 
 const GREEN = "#1E5B43";
 const ORANGE = "#E8751A";
 const INK = "#14241C";
 const WALKER = require("./assets/wari/setup-walker.png");
-const TEMPLE = require("./assets/wari/setup-temple.png");
 
-export default function SetupScreen({ lang, setLang, onFinish }) {
+export default function SetupScreen({ lang, setLang, onFinish, initialPilgrimage }) {
   const [fontsLoaded, fontError] = useFonts({
     Baloo2_500Medium: require("./assets/fonts/Baloo2_500Medium.ttf"),
     Baloo2_700Bold: require("./assets/fonts/Baloo2_700Bold.ttf"),
     Baloo2_800ExtraBold: require("./assets/fonts/Baloo2_800ExtraBold.ttf"),
   });
-  const [picked, setPicked] = useState(false);
+  const [selected, setSelected] = useState(initialPilgrimage || null);
   const [done, setDone] = useState(false);
   const [open, setOpen] = useState(false);
   const timer = useRef(null);
@@ -29,11 +29,11 @@ export default function SetupScreen({ lang, setLang, onFinish }) {
   const T = makeT(lang);
 
   function start() {
-    if (!picked) return;
+    if (!selected) return;
     setDone(true);
     clearTimeout(timer.current);
     // Show the confirmation, then enter the app
-    timer.current = setTimeout(() => onFinish?.(), 3000);
+    timer.current = setTimeout(() => onFinish?.(selected), 3000);
   }
 
   function back() {
@@ -51,7 +51,7 @@ export default function SetupScreen({ lang, setLang, onFinish }) {
       <StatusBar barStyle="dark-content" />
       <ScrollView style={styles.main} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>{T("setup.greeting")}</Text>
+          <Text style={styles.title}>{T(selected ? PILGRIMAGES[selected].greetingKey : "setup.greeting")}</Text>
           <Image source={WALKER} style={styles.headerImg} resizeMode="contain" />
         </View>
 
@@ -62,19 +62,26 @@ export default function SetupScreen({ lang, setLang, onFinish }) {
         </Pressable>
 
         <Text style={styles.h2}>{T("setup.choosePilgrimage")}</Text>
-        <Pressable style={[styles.panBtn, picked && styles.selected]} onPress={() => setPicked(true)}>
-          {picked && <View style={styles.selectedInner} pointerEvents="none" />}
-          <Image source={TEMPLE} style={styles.panImg} resizeMode="contain" />
-          <Text style={styles.panName}>{T("setup.pandharpurWari")}</Text>
-          <Text style={styles.panSub}>{T("setup.alandiToPandharpur")}</Text>
-        </Pressable>
-        <View style={styles.soon}><Text style={styles.soonText}>{T("setup.kedarnathSoon")}</Text></View>
+        <View style={{ gap: 12 }}>
+          {PILGRIMAGE_IDS.map((id) => {
+            const p = PILGRIMAGES[id];
+            const isSelected = selected === id;
+            return (
+              <Pressable key={id} style={[styles.panBtn, isSelected && styles.selected]} onPress={() => setSelected(id)}>
+                {isSelected && <View style={styles.selectedInner} pointerEvents="none" />}
+                <Image source={p.setupImage} style={styles.panImg} resizeMode="contain" />
+                <Text style={styles.panName}>{T(p.titleKey)}</Text>
+                <Text style={styles.panSub}>{T(p.subtitleKey)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <View style={styles.soon}><Text style={styles.soonText}>{T("setup.vaishnoDeviSoon")}</Text></View>
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable style={[styles.goBtn, !picked && styles.goDisabled]} disabled={!picked} onPress={start}>
-          <Text style={styles.goText}>{picked ? T("setup.startWalking") : T("setup.choosePilgrimageFirst")}</Text>
+        <Pressable style={[styles.goBtn, !selected && styles.goDisabled]} disabled={!selected} onPress={start}>
+          <Text style={styles.goText}>{selected ? T("setup.startWalking") : T("setup.choosePilgrimageFirst")}</Text>
         </Pressable>
       </View>
 
@@ -108,8 +115,8 @@ export default function SetupScreen({ lang, setLang, onFinish }) {
       {done && (
         <View style={styles.done}>
           <Image source={WALKER} style={styles.doneImg} resizeMode="contain" />
-          <Text style={styles.doneTitle}>{T("setup.letsGo")}</Text>
-          <Text style={styles.doneText}>{T("setup.wariStarted")}</Text>
+          <Text style={styles.doneTitle}>{T(PILGRIMAGES[selected]?.letsGoKey || "setup.letsGo")}</Text>
+          <Text style={styles.doneText}>{T(PILGRIMAGES[selected]?.startedKey || "setup.wariStarted")}</Text>
           <Pressable style={styles.backBtn} onPress={back}>
             <Text style={styles.backText}>{T("setup.back")}</Text>
           </Pressable>

@@ -37,7 +37,7 @@ function mimeForUri(uri) {
   return Platform.OS === "web" ? "audio/webm" : "audio/mp4";
 }
 
-export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }) {
+export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled, completed }) {
   const T = makeT(lang);
   const N = (n) => localizeDigits(lang, n);
   const formatTime = (ms) => {
@@ -449,6 +449,12 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.heading}>{T("dindi.heading")}</Text>
+
+        {completed && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>{T("dindi.yatraComplete")}</Text>
+          </View>
+        )}
 
         <View style={styles.total}>
           <Text style={styles.white}>{T("dindi.walkedTogether")}</Text>

@@ -1,0 +1,98 @@
+// Pandharpur Wari map data (Alandi to Pandharpur). Logical size 720 x 3400.
+// Deccan theme: banyan, mango and neem trees, gentle hills, the Sina, Nira and Bhima rivers.
+const tree = (n, variant, x, y, r, cluster) => ({ id: "tree-" + n, type: "tree", variant, x, y, r, cluster });
+const grass = (n, x, y) => ({ id: "grass-" + n, type: "grass", x, y, r: 10 });
+const flower = (n, x, y) => ({ id: "flower-" + n, type: "flowers", x, y, r: 10 });
+const rock = (n, x, y, r = 15) => ({ id: "rock-" + n, type: "rock", x, y, r });
+const hut = (id, x, y) => ({ id: "hut-" + id, type: "hut", x, y, w: 56, h: 44 });
+
+export const PANDHARPUR_MAP = {
+  id: "pandharpur", width: 720, height: 3400, theme: "deccan",
+  palette: {
+    grass: "#B4CC8E", grassAlt: "#A6C07F", alpine: "#C9C39A", snow: "#F2F6F9", path: "#EAD9B6", pathEdge: "#C8B287",
+    water: "#7FB7DC", waterDeep: "#5E9BC6", shore: "#D8CDAE", rock: "#B8B2A6", mountainFar: "#C3C9A8", mountainNear: "#A3AE8C",
+    snowCap: "#F8FBFD", treePine: "#4E7A4A", treeDeodar: "#3F6B45", treeRhodo: "#5B8A4E", rhodoFlower: "#D98A3A",
+    temple: "#EADDC4", templeRoof: "#C97B3C", arch: "#D9A05B", hutRoof: "#B5653C", hutWall: "#EFE3CC", bridge: "#B98B5E", bridgeRail: "#8A5F3A",
+  },
+  terrain: [
+    { type: "meadow", points: [[40, 2950], [220, 2890], [260, 3050], [80, 3130]] },
+    { type: "meadow", points: [[480, 1550], [680, 1510], [700, 1670], [500, 1710]] },
+    { type: "meadow", points: [[40, 950], [200, 910], [220, 1050], [60, 1090]] },
+  ],
+  mountains: [
+    { id: "hill-north-1", layer: "far", snowCap: false, points: [[0, 280], [120, 120], [240, 280]] },
+    { id: "hill-north-2", layer: "far", snowCap: false, points: [[300, 330], [440, 170], [580, 330]] },
+    { id: "hill-north-3", layer: "near", snowCap: false, points: [[580, 300], [680, 160], [720, 300]] },
+    { id: "hill-west-1", layer: "near", snowCap: false, points: [[0, 1800], [50, 1620], [110, 1800]] },
+    { id: "hill-east-1", layer: "far", snowCap: false, points: [[620, 1180], [670, 1000], [720, 1180]] },
+  ],
+  water: [
+    { id: "river-sina", type: "river", name: "Sina", width: 28, points: [[10, 2890], [120, 2903], [250, 2920], [400, 2937], [710, 2955]] },
+    { id: "river-nira", type: "river", name: "Nira", width: 30, points: [[10, 1405], [160, 1395], [470, 1380], [620, 1365], [710, 1353]] },
+    { id: "river-bhima", type: "river", name: "Bhima", width: 36, points: [[10, 525], [180, 515], [470, 500], [620, 485], [710, 473]] },
+  ],
+  paths: [{
+    id: "path-main", width: 16,
+    points: [
+      [360, 3260], [360, 3200], [360, 3080], [250, 3040], [250, 2980], [250, 2860], [470, 2820], [470, 2760], [470, 2640],
+      [250, 2600], [250, 2540], [250, 2420], [470, 2380], [470, 2320], [470, 2200], [250, 2160], [250, 2100], [250, 1980],
+      [470, 1940], [470, 1880], [470, 1760], [250, 1720], [250, 1660], [250, 1540], [470, 1500], [470, 1440], [470, 1320],
+      [250, 1280], [250, 1220], [250, 1100], [470, 1060], [470, 1000], [470, 880], [250, 840], [250, 780], [250, 660],
+      [470, 620], [470, 560], [470, 440], [250, 400],
+    ],
+  }],
+  waypoints: [
+    { id: "alandi", x: 360, y: 3260, pathIndex: 0, labelSide: "right" },
+    { id: "pune", x: 250, y: 3040, pathIndex: 3, labelSide: "left" },
+    { id: "saswad", x: 470, y: 2820, pathIndex: 6, labelSide: "right" },
+    { id: "jejuri", x: 250, y: 2600, pathIndex: 9, labelSide: "left" },
+    { id: "lonand", x: 470, y: 2380, pathIndex: 12, labelSide: "right" },
+    { id: "taradgaon", x: 250, y: 2160, pathIndex: 15, labelSide: "left" },
+    { id: "phaltan", x: 470, y: 1940, pathIndex: 18, labelSide: "right" },
+    { id: "barad", x: 250, y: 1720, pathIndex: 21, labelSide: "left" },
+    { id: "natepute", x: 470, y: 1500, pathIndex: 24, labelSide: "right" },
+    { id: "malshiras", x: 250, y: 1280, pathIndex: 27, labelSide: "left" },
+    { id: "velapur", x: 470, y: 1060, pathIndex: 30, labelSide: "right" },
+    { id: "bhandishegaon", x: 250, y: 840, pathIndex: 33, labelSide: "left" },
+    { id: "wakhari", x: 470, y: 620, pathIndex: 36, labelSide: "right" },
+    { id: "pandharpur", x: 250, y: 400, pathIndex: 39, labelSide: "left" },
+  ],
+  objects: [
+    { id: "bridge-sina", type: "bridge", x1: 250, y1: 2892, x2: 250, y2: 2948, width: 22, pathId: "path-main" },
+    { id: "bridge-nira", type: "bridge", x1: 470, y1: 1352, x2: 470, y2: 1408, width: 22, pathId: "path-main" },
+    { id: "bridge-bhima", type: "bridge", x1: 470, y1: 472, x2: 470, y2: 528, width: 22, pathId: "path-main" },
+    { id: "arch-alandi", type: "arch", x: 360, y: 3140, w: 76, h: 26, angle: 90 },
+    { id: "arch-pandharpur", type: "arch", x: 323.8, y: 413.4, w: 76, h: 26, angle: 10 },
+    { id: "temple-pandharpur", type: "temple", x: 110, y: 300, w: 110, h: 100, variant: "deccan" },
+    { id: "temple-jejuri", type: "temple", x: 620, y: 2640, w: 110, h: 100, variant: "deccan" },
+    hut("pune", 110, 2780), hut("saswad", 620, 2740), hut("lonand", 110, 2440), hut("taradgaon", 620, 2220),
+    hut("phaltan", 120, 2010), hut("barad", 620, 1820), hut("natepute", 125, 1630), hut("malshiras", 620, 1160),
+    hut("velapur", 110, 1000), hut("bhandishegaon", 620, 830), hut("wakhari", 110, 670), hut("pandharpur", 620, 330),
+    rock(1, 185, 3120, 16), rock(2, 540, 2700), rock(3, 185, 2300, 16), rock(4, 540, 2000), rock(5, 180, 1800, 16),
+    rock(6, 540, 1600), rock(7, 185, 1450, 16), rock(8, 540, 1200), rock(9, 180, 1000, 16), rock(10, 540, 800),
+    rock(11, 180, 680, 16), rock(12, 540, 430),
+    tree(1, "banyan", 95, 3140, 28, "f1"), tree(2, "mango", 140, 3110, 24, "f1"), tree(3, "neem", 70, 3170, 22, "f1"),
+    tree(4, "mango", 625, 3040, 26, "f2"), tree(5, "neem", 665, 3010, 24, "f2"), tree(6, "banyan", 600, 2990, 22, "f2"),
+    tree(7, "banyan", 95, 2660, 28, "f3"), tree(8, "mango", 135, 2630, 24, "f3"), tree(9, "neem", 70, 2690, 22, "f3"),
+    tree(10, "neem", 625, 2520, 26, "f4"), tree(11, "mango", 665, 2490, 24, "f4"), tree(12, "banyan", 600, 2470, 22, "f4"),
+    tree(13, "mango", 95, 2320, 28, "f5"), tree(14, "banyan", 140, 2290, 24, "f5"), tree(15, "neem", 70, 2350, 22, "f5"),
+    tree(16, "banyan", 625, 2120, 26, "f6"), tree(17, "mango", 665, 2090, 24, "f6"), tree(18, "neem", 600, 2070, 22, "f6"),
+    tree(19, "neem", 95, 1900, 28, "f7"), tree(20, "mango", 140, 1870, 24, "f7"), tree(21, "banyan", 70, 1930, 22, "f7"),
+    tree(22, "mango", 625, 1720, 26, "f8"), tree(23, "banyan", 665, 1690, 24, "f8"), tree(24, "neem", 600, 1670, 22, "f8"),
+    tree(25, "banyan", 95, 1520, 28, "f9"), tree(26, "neem", 140, 1490, 24, "f9"), tree(27, "mango", 70, 1550, 22, "f9"),
+    tree(28, "mango", 625, 1280, 26, "f10"), tree(29, "neem", 665, 1250, 24, "f10"), tree(30, "banyan", 600, 1230, 22, "f10"),
+    tree(31, "banyan", 95, 1120, 28, "f11"), tree(32, "mango", 140, 1090, 24, "f11"), tree(33, "neem", 70, 1150, 22, "f11"),
+    tree(34, "neem", 625, 940, 26, "f12"), tree(35, "mango", 665, 910, 24, "f12"), tree(36, "banyan", 600, 890, 22, "f12"),
+    tree(37, "mango", 95, 770, 28, "f13"), tree(38, "banyan", 140, 740, 24, "f13"), tree(39, "neem", 70, 800, 22, "f13"),
+    tree(40, "banyan", 625, 740, 26, "f14"), tree(41, "neem", 665, 710, 24, "f14"), tree(42, "mango", 600, 770, 22, "f14"),
+    tree(43, "banyan", 95, 430, 28, "f15"), tree(44, "neem", 70, 450, 22, "f15"), tree(45, "mango", 60, 390, 20, "f15"),
+    tree(46, "mango", 625, 410, 26, "f16"), tree(47, "banyan", 665, 380, 24, "f16"), tree(48, "neem", 600, 420, 22, "f16"),
+    tree(49, "neem", 625, 3220, 26, "f17"), tree(50, "mango", 665, 3190, 24, "f17"), tree(51, "banyan", 600, 3170, 22, "f17"),
+    grass(1, 230, 3120), grass(2, 500, 2900), grass(3, 220, 2700), grass(4, 500, 2500), grass(5, 225, 2300), grass(6, 510, 2100),
+    grass(7, 220, 1900), grass(8, 510, 1700), grass(9, 225, 1500), grass(10, 510, 1300), grass(11, 220, 1100), grass(12, 510, 900),
+    grass(13, 225, 700), grass(14, 510, 600), grass(15, 230, 450), grass(16, 500, 380),
+    flower(1, 280, 3000), flower(2, 500, 2760), flower(3, 220, 2500), flower(4, 490, 2300), flower(5, 220, 2100), flower(6, 490, 1900),
+    flower(7, 220, 1700), flower(8, 490, 1500), flower(9, 250, 1300), flower(10, 490, 1100), flower(11, 250, 900), flower(12, 490, 700),
+    flower(13, 250, 560), flower(14, 490, 420),
+  ],
+};

@@ -16,7 +16,7 @@ import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Pedometer } from "expo-sensors";
 
-const KEY = "wari-walk/steps";
+const DEFAULT_KEY = "wari-walk/steps";
 
 function today() {
   const d = new Date();
@@ -29,7 +29,7 @@ function startOfToday() {
   return d;
 }
 
-export function useDailySteps(enabled = true) {
+export function useDailySteps(enabled = true, storageKey = DEFAULT_KEY) {
   const [steps, setSteps] = useState(0); // today
   const [totalSteps, setTotalSteps] = useState(0); // all days
   // "checking" -> "counting", or "denied" / "unavailable"
@@ -52,8 +52,8 @@ export function useDailySteps(enabled = true) {
   const save = useCallback(() => {
     if (!loaded.current) return; // never overwrite saved steps before they are read
     const data = { date: day.current, todaySteps: lastDaily.current, totalSteps: total.current };
-    AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
-  }, []);
+    AsyncStorage.setItem(storageKey, JSON.stringify(data)).catch(() => {});
+  }, [storageKey]);
 
   const scheduleSave = useCallback(() => {
     if (saveTimer.current) return;
@@ -131,7 +131,7 @@ export function useDailySteps(enabled = true) {
       // Load saved steps first, so the sensor count is added on top of them
       let reset = false;
       try {
-        const raw = await AsyncStorage.getItem(KEY);
+        const raw = await AsyncStorage.getItem(storageKey);
         if (!alive.current) return;
         if (raw) {
           const saved = JSON.parse(raw);
@@ -189,7 +189,29 @@ export function useDailySteps(enabled = true) {
     } catch (error) {
       if (alive.current) setStatus("unavailable");
     }
-  }, [scheduleSave, startWatching, syncHistory]);
+  }, [scheduleSave, startWatching, syncHistory, storageKey]);
+
+  // Clear this pilgrimage's saved steps and start counting again from 0.
+  const reset = useCallback(async () => {
+    try {
+      await AsyncStorage.removeItem(storageKey);
+    } catch (error) {
+      // ignore storage errors
+    }
+    total.current = 0;
+    lastDaily.current = 0;
+    base.current = 0;
+    offset.current = 0;
+    lastSession.current = 0;
+    syncing.current = false;
+    loaded.current = true;
+    setSteps(0);
+    setTotalSteps(0);
+    if (status === "counting") {
+      startWatching();
+      syncHistory();
+    }
+  }, [storageKey, status, startWatching, syncHistory]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -222,5 +244,5 @@ export function useDailySteps(enabled = true) {
     return () => sub.remove();
   }, [checkNewDay, startWatching, syncHistory, save, status]);
 
-  return { steps, totalSteps, status, canAskAgain, retry: start };
+  return { steps, totalSteps, status, canAskAgain, retry: start, reset };
 }

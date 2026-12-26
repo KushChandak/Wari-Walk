@@ -1,0 +1,292 @@
+{
+  "stories": {
+    "01_alandi/1_chaar_bhavande": {
+      "audio": "audio/mr/01_alandi/1_chaar_bhavande.mp3",
+      "yatra": "pandharpur"
+    },
+    "01_alandi/2_dnyaneshwari_ani_bhint": {
+      "audio": "audio/mr/01_alandi/2_dnyaneshwari_ani_bhint.mp3",
+      "yatra": "pandharpur"
+    },
+    "01_alandi/3_samadhi_ani_palkhi": {
+      "audio": "audio/mr/01_alandi/3_samadhi_ani_palkhi.mp3",
+      "yatra": "pandharpur"
+    },
+    "02_pune/1_jaga": {
+      "audio": "audio/mr/02_pune/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "02_pune/2_sant": {
+      "audio": "audio/mr/02_pune/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "02_pune/3_vari": {
+      "audio": "audio/mr/02_pune/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "03_saswad/1_jaga": {
+      "audio": "audio/mr/03_saswad/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "03_saswad/2_sant": {
+      "audio": "audio/mr/03_saswad/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "03_saswad/3_vari": {
+      "audio": "audio/mr/03_saswad/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "04_jejuri/1_jaga": {
+      "audio": "audio/mr/04_jejuri/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "04_jejuri/2_jaga": {
+      "audio": "audio/mr/04_jejuri/2_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "04_jejuri/3_sant": {
+      "audio": "audio/mr/04_jejuri/3_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "05_lonand/1_jaga": {
+      "audio": "audio/mr/05_lonand/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "05_lonand/2_sant": {
+      "audio": "audio/mr/05_lonand/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "05_lonand/3_vari": {
+      "audio": "audio/mr/05_lonand/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "06_taradgaon/1_jaga": {
+      "audio": "audio/mr/06_taradgaon/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "06_taradgaon/2_sant": {
+      "audio": "audio/mr/06_taradgaon/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "06_taradgaon/3_vari": {
+      "audio": "audio/mr/06_taradgaon/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "07_phaltan/1_jaga": {
+      "audio": "audio/mr/07_phaltan/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "07_phaltan/2_sant": {
+      "audio": "audio/mr/07_phaltan/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "07_phaltan/3_vari": {
+      "audio": "audio/mr/07_phaltan/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "08_barad/1_sant": {
+      "audio": "audio/mr/08_barad/1_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "08_barad/2_sant": {
+      "audio": "audio/mr/08_barad/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "08_barad/3_vari": {
+      "audio": "audio/mr/08_barad/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "09_natepute/1_jaga": {
+      "audio": "audio/mr/09_natepute/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "09_natepute/2_sant": {
+      "audio": "audio/mr/09_natepute/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "09_natepute/3_vari": {
+      "audio": "audio/mr/09_natepute/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "10_malshiras/1_jaga": {
+      "audio": "audio/mr/10_malshiras/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "10_malshiras/2_sant": {
+      "audio": "audio/mr/10_malshiras/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "10_malshiras/3_vari": {
+      "audio": "audio/mr/10_malshiras/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "11_velapur/1_jaga": {
+      "audio": "audio/mr/11_velapur/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "11_velapur/2_sant": {
+      "audio": "audio/mr/11_velapur/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "11_velapur/3_vari": {
+      "audio": "audio/mr/11_velapur/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "12_bhandishegaon/1_jaga": {
+      "audio": "audio/mr/12_bhandishegaon/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "12_bhandishegaon/2_sant": {
+      "audio": "audio/mr/12_bhandishegaon/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "12_bhandishegaon/3_sant": {
+      "audio": "audio/mr/12_bhandishegaon/3_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "13_wakhari/1_jaga": {
+      "audio": "audio/mr/13_wakhari/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "13_wakhari/2_sant": {
+      "audio": "audio/mr/13_wakhari/2_sant.mp3",
+      "yatra": "pandharpur"
+    },
+    "13_wakhari/3_vari": {
+      "audio": "audio/mr/13_wakhari/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "14_pandharpur/1_jaga": {
+      "audio": "audio/mr/14_pandharpur/1_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "14_pandharpur/2_jaga": {
+      "audio": "audio/mr/14_pandharpur/2_jaga.mp3",
+      "yatra": "pandharpur"
+    },
+    "14_pandharpur/3_vari": {
+      "audio": "audio/mr/14_pandharpur/3_vari.mp3",
+      "yatra": "pandharpur"
+    },
+    "k01_haridwar/1_ganga": {
+      "audio": "audio/mr/k01_haridwar/1_ganga.mp3",
+      "yatra": "kedarnath"
+    },
+    "k01_haridwar/2_yatra": {
+      "audio": "audio/mr/k01_haridwar/2_yatra.mp3",
+      "yatra": "kedarnath"
+    },
+    "k01_haridwar/3_snan": {
+      "audio": "audio/mr/k01_haridwar/3_snan.mp3",
+      "yatra": "kedarnath"
+    },
+    "k02_rishikesh/1_rishikesh": {
+      "audio": "audio/mr/k02_rishikesh/1_rishikesh.mp3",
+      "yatra": "kedarnath"
+    },
+    "k02_rishikesh/2_ganga_himalaya": {
+      "audio": "audio/mr/k02_rishikesh/2_ganga_himalaya.mp3",
+      "yatra": "kedarnath"
+    },
+    "k02_rishikesh/3_pehla_paul": {
+      "audio": "audio/mr/k02_rishikesh/3_pehla_paul.mp3",
+      "yatra": "kedarnath"
+    },
+    "k03_devprayag/1_devprayag": {
+      "audio": "audio/mr/k03_devprayag/1_devprayag.mp3",
+      "yatra": "kedarnath"
+    },
+    "k03_devprayag/2_bhagirath": {
+      "audio": "audio/mr/k03_devprayag/2_bhagirath.mp3",
+      "yatra": "kedarnath"
+    },
+    "k03_devprayag/3_sangam": {
+      "audio": "audio/mr/k03_devprayag/3_sangam.mp3",
+      "yatra": "kedarnath"
+    },
+    "k04_srinagar/1_srinagar": {
+      "audio": "audio/mr/k04_srinagar/1_srinagar.mp3",
+      "yatra": "kedarnath"
+    },
+    "k04_srinagar/2_kedarnath_katha": {
+      "audio": "audio/mr/k04_srinagar/2_kedarnath_katha.mp3",
+      "yatra": "kedarnath"
+    },
+    "k04_srinagar/3_pahad_ki_subah": {
+      "audio": "audio/mr/k04_srinagar/3_pahad_ki_subah.mp3",
+      "yatra": "kedarnath"
+    },
+    "k05_rudraprayag/1_rudraprayag": {
+      "audio": "audio/mr/k05_rudraprayag/1_rudraprayag.mp3",
+      "yatra": "kedarnath"
+    },
+    "k05_rudraprayag/2_mandakini": {
+      "audio": "audio/mr/k05_rudraprayag/2_mandakini.mp3",
+      "yatra": "kedarnath"
+    },
+    "k05_rudraprayag/3_rudra_pravas": {
+      "audio": "audio/mr/k05_rudraprayag/3_rudra_pravas.mp3",
+      "yatra": "kedarnath"
+    },
+    "k06_ukhimath/1_ukhimath": {
+      "audio": "audio/mr/k06_ukhimath/1_ukhimath.mp3",
+      "yatra": "kedarnath"
+    },
+    "k06_ukhimath/2_barfat_ke_darshan": {
+      "audio": "audio/mr/k06_ukhimath/2_barfat_ke_darshan.mp3",
+      "yatra": "kedarnath"
+    },
+    "k06_ukhimath/3_thandi_ki_raah": {
+      "audio": "audio/mr/k06_ukhimath/3_thandi_ki_raah.mp3",
+      "yatra": "kedarnath"
+    },
+    "k07_guptkashi/1_guptkashi": {
+      "audio": "audio/mr/k07_guptkashi/1_guptkashi.mp3",
+      "yatra": "kedarnath"
+    },
+    "k07_guptkashi/2_gupt_rahasya": {
+      "audio": "audio/mr/k07_guptkashi/2_gupt_rahasya.mp3",
+      "yatra": "kedarnath"
+    },
+    "k07_guptkashi/3_vishram": {
+      "audio": "audio/mr/k07_guptkashi/3_vishram.mp3",
+      "yatra": "kedarnath"
+    },
+    "k08_sonprayag/1_sonprayag": {
+      "audio": "audio/mr/k08_sonprayag/1_sonprayag.mp3",
+      "yatra": "kedarnath"
+    },
+    "k08_sonprayag/2_soneri_pani": {
+      "audio": "audio/mr/k08_sonprayag/2_soneri_pani.mp3",
+      "yatra": "kedarnath"
+    },
+    "k08_sonprayag/3_tayari": {
+      "audio": "audio/mr/k08_sonprayag/3_tayari.mp3",
+      "yatra": "kedarnath"
+    },
+    "k09_gaurikund/1_gaurikund": {
+      "audio": "audio/mr/k09_gaurikund/1_gaurikund.mp3",
+      "yatra": "kedarnath"
+    },
+    "k09_gaurikund/2_gauri_shankar": {
+      "audio": "audio/mr/k09_gaurikund/2_gauri_shankar.mp3",
+      "yatra": "kedarnath"
+    },
+    "k09_gaurikund/3_trek": {
+      "audio": "audio/mr/k09_gaurikund/3_trek.mp3",
+      "yatra": "kedarnath"
+    },
+    "k10_kedarnath/1_mandir": {
+      "audio": "audio/mr/k10_kedarnath/1_mandir.mp3",
+      "yatra": "kedarnath"
+    },
+    "k10_kedarnath/2_shankaracharya": {
+      "audio": "audio/mr/k10_kedarnath/2_shankaracharya.mp3",
+      "yatra": "kedarnath"
+    },
+    "k10_kedarnath/3_himalaya_ashirwad": {
+      "audio": "audio/mr/k10_kedarnath/3_himalaya_ashirwad.mp3",
+      "yatra": "kedarnath"
+    }
+  }
+}
