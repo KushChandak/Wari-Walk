@@ -1,7 +1,8 @@
 // The Dindi tab: the shared group of family and friends.
 // Members and voice cheers come from the Dindi server (see dindi.js and ../wari-walk-server).
 import { useEffect, useRef, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Modal, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFonts } from "expo-font";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -24,9 +25,12 @@ import {
 } from "./dindi";
 import { localizeDigits, makeT } from "./i18n";
 
-const GREEN = "#1E5B43", SAFFRON = "#FFB347", INK = "#1F2A24";
-const COLORS = [SAFFRON, "#9CCBE0", "#F4A6A6", "#B8D8A0", "#D6B4E8", "#F2C879"];
+const GREEN = "#1E5B43", GREEN_SOFT = "#EAF3EE", GREEN_MIST = "#F4F8F5";
+const SAFFRON = "#FFB347", SAFFRON_SOFT = "#FFF1DC";
+const INK = "#14241C", MUTED = "#5E6F66", LINE = "#E4ECE7", RED = "#C0392B";
+const COLORS = ["#FFE0B2", "#D6E9F5", "#F8D7D7", "#DCEFD0", "#EADCF5", "#FBE7B8"];
 const MAX_RECORD_MS = 15000;
+const WALKER = require("./assets/wari/setup-walker.png");
 
 function mimeForUri(uri) {
   const u = (uri || "").toLowerCase();
@@ -40,6 +44,15 @@ function mimeForUri(uri) {
 export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }) {
   const T = makeT(lang);
   const N = (n) => localizeDigits(lang, n);
+  const [fontsLoaded] = useFonts({
+    Baloo2_500Medium: require("./assets/fonts/Baloo2_500Medium.ttf"),
+    Baloo2_700Bold: require("./assets/fonts/Baloo2_700Bold.ttf"),
+    Baloo2_800ExtraBold: require("./assets/fonts/Baloo2_800ExtraBold.ttf"),
+  });
+  const bold = fontsLoaded ? { fontFamily: "Baloo2_700Bold" } : { fontWeight: "bold" };
+  const medium = fontsLoaded ? { fontFamily: "Baloo2_500Medium" } : null;
+  const extraBold = fontsLoaded ? { fontFamily: "Baloo2_800ExtraBold" } : { fontWeight: "800" };
+
   const formatTime = (ms) => {
     const s = Math.max(0, Math.round((ms || 0) / 1000));
     return N(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
@@ -444,28 +457,51 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
   );
   const total = list.reduce((sum, m) => sum + (Number(m.km) || 0), 0);
   const modalVisible = namePrompt || !!joinInfo;
+  const alone = list.length <= 1;
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.heading}>{T("dindi.heading")}</Text>
-
-        <View style={styles.total}>
-          <Text style={styles.white}>{T("dindi.walkedTogether")}</Text>
-          <Text style={[styles.white, styles.totalKm]}>
-            {N(Math.floor(total))} {T("km")}
-          </Text>
+      <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Text style={[styles.overline, bold]}>WARI WALK</Text>
+          <Text style={[styles.heading, extraBold]}>{T("dindi.heading")}</Text>
+          <Text style={[styles.subtitle, medium]}>{T("dindi.subtitle")}</Text>
         </View>
 
-        <Pressable style={[styles.addBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={startAddPeople}>
-          <Text style={styles.addText}>
-            {busy ? T("pleaseWait") : `👥 ${T("dindi.addPeople")}`}
-          </Text>
-        </Pressable>
+        {/* Hero: total distance + member avatars */}
+        <View style={styles.hero}>
+          <View style={styles.heroCircleA} pointerEvents="none" />
+          <View style={styles.heroCircleB} pointerEvents="none" />
+          <View style={styles.heroTop}>
+            <Text style={[styles.heroLabel, medium]}>{T("dindi.walkedTogether")}</Text>
+            <View style={styles.heroFlag}>
+              <Text style={{ fontSize: 18 }}>🚩</Text>
+            </View>
+          </View>
+          <View style={styles.heroRow}>
+            <Text style={[styles.heroKm, extraBold]}>{N(Math.floor(total))}</Text>
+            <Text style={[styles.heroUnit, bold]}>{T("km")}</Text>
+          </View>
+          <View style={styles.heroAvatars}>
+            {list.slice(0, 5).map((m, i) => (
+              <View
+                key={m.id}
+                style={[styles.heroAvatar, { backgroundColor: COLORS[i % COLORS.length], marginLeft: i === 0 ? 0 : -10 }]}
+              >
+                <Text style={[styles.heroAvatarText, bold]}>{(m.name || "?").trim().charAt(0).toUpperCase()}</Text>
+              </View>
+            ))}
+            {list.length > 5 && (
+              <View style={[styles.heroAvatar, styles.heroAvatarMore, { marginLeft: -10 }]}>
+                <Text style={[styles.heroAvatarText, bold]}>{`+${N(list.length - 5)}`}</Text>
+              </View>
+            )}
+          </View>
+        </View>
 
         {notice && (
           <View style={styles.notice}>
-            <Text style={styles.noticeText} selectable>
+            <Text style={[styles.noticeText, medium]} selectable>
               {notice}
             </Text>
           </View>
@@ -473,58 +509,89 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
 
         {error && (
           <Pressable style={styles.errorBox} onPress={() => identity?.name && refresh(identity, identity.name)}>
-            <Text style={styles.errorText}>{errorText(error)}</Text>
-            <Text style={styles.retryText}>{T("retry")}</Text>
+            <Text style={[styles.errorText, medium]}>{errorText(error)}</Text>
+            <Text style={[styles.retryText, bold]}>{T("retry")}</Text>
           </Pressable>
         )}
 
-        {list.map((m, i) => {
-          const from = m.me ? null : latestFrom(m.id);
-          const to = m.me ? null : latestTo(m.id);
-          const playingThis = from && playingCheer === from.id && audioStatus?.playing;
-          return (
-            <View key={m.id} style={styles.member}>
-              <View style={styles.row2}>
-                <View style={[styles.avatar, { backgroundColor: COLORS[i % COLORS.length] }]}>
-                  <Text style={styles.avatarText}>{(m.name || "?").trim().charAt(0).toUpperCase()}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowName}>{m.name}</Text>
-                  <Text style={styles.role}>{m.me ? (identity?.name ? T("you") : "") : T("dindi.inYourDindi")}</Text>
-                </View>
-                <Text style={styles.km}>
-                  {N(Math.floor(m.km))} {T("km")}
-                </Text>
-              </View>
-              <View style={styles.bar}>
-                <View style={[styles.fill, { width: `${Math.min(100, (m.km / endKm) * 100)}%` }]} />
-              </View>
-
-              {!m.me && (
-                <View style={styles.actions}>
-                  {from && (
-                    <Pressable style={[styles.actionBtn, styles.hearBtn]} onPress={() => playCheer(from)}>
-                      <Text style={styles.hearText}>
-                        {playingThis
-                          ? `⏸ ${T("stop")}`
-                          : `▶ ${T("dindi.hearCheer")}${from.heard ? "" : ` • ${T("dindi.new")}`}`}
-                      </Text>
-                    </Pressable>
-                  )}
-                  <Pressable style={[styles.actionBtn, styles.replyBtn]} onPress={() => openRecorder(m)}>
-                    <Text style={styles.replyText}>{`🎤 ${T("dindi.reply")}`}</Text>
-                  </Pressable>
-                </View>
-              )}
-              {!m.me && to && (
-                <Text style={styles.sentNote}>{`✓ ${T("dindi.cheerSent")}`}</Text>
-              )}
+        {alone && status === "ready" ? (
+          /* Empty state: nobody in the dindi yet */
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyArtWrap}>
+              <Image source={WALKER} style={styles.emptyArt} resizeMode="contain" />
             </View>
-          );
-        })}
+            <Text style={[styles.emptyTitle, bold]}>{T("dindi.emptyTitle")}</Text>
+            <Text style={[styles.emptyText, medium]}>{T("dindi.emptyHint")}</Text>
+            <Pressable style={[styles.emptyBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={startAddPeople}>
+              <Text style={[styles.emptyBtnText, bold]}>{busy ? T("pleaseWait") : T("dindi.addPeople")}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {/* Add people card */}
+            <Pressable style={[styles.addCard, busy && { opacity: 0.6 }]} disabled={busy} onPress={startAddPeople}>
+              <Text style={[styles.addCardText, bold]}>{busy ? T("pleaseWait") : T("dindi.addPeople")}</Text>
+              <View style={styles.addPlus}>
+                <Text style={[styles.addPlusText, bold]}>＋</Text>
+              </View>
+            </Pressable>
 
-        {list.length <= 1 && status === "ready" && (
-          <Text style={styles.hint}>{T("dindi.emptyHint")}</Text>
+            <Text style={[styles.sectionLabel, bold]}>{T("dindi.members")}</Text>
+
+            {list.map((m, i) => {
+              const from = m.me ? null : latestFrom(m.id);
+              const to = m.me ? null : latestTo(m.id);
+              const playingThis = from && playingCheer === from.id && audioStatus?.playing;
+              return (
+                <View key={m.id} style={styles.member}>
+                  <View style={styles.row2}>
+                    <View style={[styles.avatar, { backgroundColor: COLORS[i % COLORS.length] }]}>
+                      <Text style={[styles.avatarText, bold]}>{(m.name || "?").trim().charAt(0).toUpperCase()}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.rowName, bold]} numberOfLines={1}>
+                        {m.name}
+                      </Text>
+                      {m.me ? (
+                        identity?.name ? (
+                          <View style={styles.youChip}>
+                            <Text style={[styles.youChipText, bold]}>{T("you")}</Text>
+                          </View>
+                        ) : null
+                      ) : (
+                        <Text style={[styles.role, medium]}>{T("dindi.inYourDindi")}</Text>
+                      )}
+                    </View>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text style={[styles.km, bold]}>{N(Math.floor(m.km))}</Text>
+                      <Text style={[styles.kmUnit, medium]}>{T("km")}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.bar}>
+                    <View style={[styles.fill, { width: `${Math.min(100, (m.km / endKm) * 100)}%` }]} />
+                  </View>
+
+                  {!m.me && (
+                    <View style={styles.actions}>
+                      {from && (
+                        <Pressable style={[styles.actionBtn, styles.hearBtn]} onPress={() => playCheer(from)}>
+                          <Text style={[styles.hearText, bold]}>
+                            {playingThis
+                              ? `⏸ ${T("stop")}`
+                              : `▶ ${T("dindi.hearCheer")}${from.heard ? "" : ` • ${T("dindi.new")}`}`}
+                          </Text>
+                        </Pressable>
+                      )}
+                      <Pressable style={[styles.actionBtn, styles.replyBtn]} onPress={() => openRecorder(m)}>
+                        <Text style={[styles.replyText, bold]}>{`🎤 ${T("dindi.reply")}`}</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                  {!m.me && to && <Text style={[styles.sentNote, bold]}>{`✓ ${T("dindi.cheerSent")}`}</Text>}
+                </View>
+              );
+            })}
+          </>
         )}
       </ScrollView>
 
@@ -532,14 +599,15 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={closeModal}>
         <View style={styles.shade}>
           <View style={styles.sheet}>
+            <View style={styles.handle} />
             {joinInfo ? (
               <>
-                <Text style={styles.heading}>{T("dindi.joinTitle")}</Text>
-                <Text style={styles.modalText}>
+                <Text style={[styles.sheetTitle, bold]}>{T("dindi.joinTitle")}</Text>
+                <Text style={[styles.modalText, medium]}>
                   {T("dindi.invitedYou", { name: joinInfo.referrerName })}
                 </Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, medium]}
                   value={nameInput}
                   onChangeText={setNameInput}
                   placeholder={T("dindi.yourName")}
@@ -548,22 +616,22 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
                   autoFocus
                 />
                 <Pressable
-                  style={[styles.primary, (busy || !nameInput.trim()) && { opacity: 0.5 }]}
+                  style={[styles.primary, (busy || !nameInput.trim()) && { opacity: 0.45 }]}
                   disabled={busy || !nameInput.trim()}
                   onPress={confirmJoin}
                 >
-                  <Text style={styles.primaryText}>{busy ? T("pleaseWait") : T("dindi.join")}</Text>
+                  <Text style={[styles.primaryText, bold]}>{busy ? T("pleaseWait") : T("dindi.join")}</Text>
                 </Pressable>
                 <Pressable style={styles.secondary} onPress={closeModal}>
-                  <Text style={styles.secondaryText}>{T("dindi.notNow")}</Text>
+                  <Text style={[styles.secondaryText, bold]}>{T("dindi.notNow")}</Text>
                 </Pressable>
               </>
             ) : (
               <>
-                <Text style={styles.heading}>{T("dindi.yourName")}</Text>
-                <Text style={styles.modalText}>{T("dindi.nameHint")}</Text>
+                <Text style={[styles.sheetTitle, bold]}>{T("dindi.yourName")}</Text>
+                <Text style={[styles.modalText, medium]}>{T("dindi.nameHint")}</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, medium]}
                   value={nameInput}
                   onChangeText={setNameInput}
                   placeholder={T("dindi.yourName")}
@@ -572,14 +640,14 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
                   autoFocus
                 />
                 <Pressable
-                  style={[styles.primary, (busy || !nameInput.trim()) && { opacity: 0.5 }]}
+                  style={[styles.primary, (busy || !nameInput.trim()) && { opacity: 0.45 }]}
                   disabled={busy || !nameInput.trim()}
                   onPress={saveNameAndInvite}
                 >
-                  <Text style={styles.primaryText}>{T("dindi.next")}</Text>
+                  <Text style={[styles.primaryText, bold]}>{T("dindi.next")}</Text>
                 </Pressable>
                 <Pressable style={styles.secondary} onPress={closeModal}>
-                  <Text style={styles.secondaryText}>{T("cancel")}</Text>
+                  <Text style={[styles.secondaryText, bold]}>{T("cancel")}</Text>
                 </Pressable>
               </>
             )}
@@ -591,34 +659,35 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
       <Modal visible={!!recordingFor} transparent animationType="slide" onRequestClose={closeRecorder}>
         <View style={styles.shade}>
           <View style={styles.sheet}>
-            <Text style={styles.heading}>{T("dindi.sendCheer")}</Text>
-            <Text style={styles.modalText}>
+            <View style={styles.handle} />
+            <Text style={[styles.sheetTitle, bold]}>{T("dindi.sendCheer")}</Text>
+            <Text style={[styles.modalText, medium]}>
               {recordingFor ? T("dindi.willHearVoice", { name: recordingFor.name }) : ""}
             </Text>
 
             {recState === "recording" ? (
               <>
-                <Text style={styles.timer}>{formatTime(recorderState.durationMillis)}</Text>
-                <Pressable style={styles.primary} onPress={stopRecording}>
-                  <Text style={styles.primaryText}>{`⏹ ${T("stop")}`}</Text>
+                <Text style={[styles.timer, extraBold]}>{formatTime(recorderState.durationMillis)}</Text>
+                <Pressable style={[styles.primary, styles.stopBtn]} onPress={stopRecording}>
+                  <Text style={[styles.primaryText, bold]}>{`⏹ ${T("stop")}`}</Text>
                 </Pressable>
               </>
             ) : recState === "recorded" || recState === "sending" ? (
               <>
-                <Text style={styles.timer}>{formatTime(recordedDuration)}</Text>
+                <Text style={[styles.timer, extraBold]}>{formatTime(recordedDuration)}</Text>
                 <Pressable
                   style={[styles.secondaryBtn, recState === "sending" && { opacity: 0.5 }]}
                   disabled={recState === "sending"}
                   onPress={previewRecording}
                 >
-                  <Text style={styles.secondaryBtnText}>{`▶ ${T("listen")}`}</Text>
+                  <Text style={[styles.secondaryBtnText, bold]}>{`▶ ${T("listen")}`}</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.primary, recState === "sending" && { opacity: 0.6 }]}
                   disabled={recState === "sending"}
                   onPress={sendRecording}
                 >
-                  <Text style={styles.primaryText}>{recState === "sending" ? T("dindi.sending") : T("dindi.send")}</Text>
+                  <Text style={[styles.primaryText, bold]}>{recState === "sending" ? T("dindi.sending") : T("dindi.send")}</Text>
                 </Pressable>
                 <Pressable
                   style={styles.secondary}
@@ -629,14 +698,14 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
                     setRecError(null);
                   }}
                 >
-                  <Text style={styles.secondaryText}>{T("dindi.recordAgain")}</Text>
+                  <Text style={[styles.secondaryText, bold]}>{T("dindi.recordAgain")}</Text>
                 </Pressable>
               </>
             ) : (
               <>
-                <Text style={styles.modalText}>{T("dindi.recordHint")}</Text>
+                <Text style={[styles.modalText, medium]}>{T("dindi.recordHint")}</Text>
                 <Pressable style={styles.primary} onPress={startRecording}>
-                  <Text style={styles.primaryText}>{`🎤 ${T("dindi.record")}`}</Text>
+                  <Text style={[styles.primaryText, bold]}>{`🎤 ${T("dindi.record")}`}</Text>
                 </Pressable>
               </>
             )}
@@ -644,7 +713,7 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
             {recError && <Text style={styles.recError}>{recError}</Text>}
             {recState !== "sending" && (
               <Pressable style={styles.secondary} onPress={closeRecorder}>
-                <Text style={styles.secondaryText}>{T("cancel")}</Text>
+                <Text style={[styles.secondaryText, bold]}>{T("cancel")}</Text>
               </Pressable>
             )}
           </View>
@@ -655,45 +724,105 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 18, paddingTop: (StatusBar.currentHeight || 40) + 16, gap: 10 },
-  heading: { fontSize: 26, fontWeight: "bold", color: INK, textAlign: "center" },
+  page: { paddingHorizontal: 20, paddingTop: (StatusBar.currentHeight || 40) + 18, paddingBottom: 28, gap: 14 },
+  header: { gap: 2 },
+  overline: { fontSize: 11, letterSpacing: 1.6, color: "#7C9488" },
+  heading: { fontSize: 30, lineHeight: 36, color: INK },
+  subtitle: { fontSize: 15, color: MUTED, marginTop: 1 },
   white: { color: "white" },
-  total: { backgroundColor: GREEN, borderRadius: 22, padding: 14, alignItems: "center" },
-  totalKm: { fontSize: 40, fontWeight: "bold" },
-  addBtn: { backgroundColor: GREEN, borderWidth: 2, borderColor: INK, borderRadius: 30, paddingVertical: 12, paddingHorizontal: 14, alignItems: "center" },
-  addText: { color: "white", fontSize: 17, fontWeight: "bold", textAlign: "center" },
-  notice: { backgroundColor: "#EAF4EE", borderWidth: 2, borderColor: GREEN, borderRadius: 16, padding: 12 },
-  noticeText: { color: INK, fontSize: 15, textAlign: "center" },
-  errorBox: { backgroundColor: "#FFF4E5", borderWidth: 2, borderColor: "#D9822B", borderRadius: 16, padding: 12, alignItems: "center" },
-  errorText: { color: INK, fontSize: 15, textAlign: "center" },
-  retryText: { color: GREEN, fontWeight: "bold", marginTop: 4 },
-  member: { borderWidth: 2, borderColor: "#d5ddd6", borderRadius: 22, padding: 12, gap: 10 },
+
+  hero: {
+    backgroundColor: GREEN,
+    borderRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 16,
+    overflow: "hidden",
+    elevation: 4,
+    shadowColor: "#0E3A29",
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  heroCircleA: { position: "absolute", width: 190, height: 190, borderRadius: 95, backgroundColor: "rgba(255,255,255,0.06)", top: -80, right: -50 },
+  heroCircleB: { position: "absolute", width: 140, height: 140, borderRadius: 70, backgroundColor: "rgba(255,255,255,0.05)", bottom: -70, left: -40 },
+  heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  heroLabel: { fontSize: 15, color: "rgba(255,255,255,0.78)" },
+  heroFlag: { width: 38, height: 38, borderRadius: 19, backgroundColor: SAFFRON, alignItems: "center", justifyContent: "center" },
+  heroRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 2 },
+  heroKm: { fontSize: 56, lineHeight: 62, color: "white" },
+  heroUnit: { fontSize: 22, color: "rgba(255,255,255,0.85)", marginBottom: 10 },
+  heroAvatars: { flexDirection: "row", alignItems: "center", marginTop: 6 },
+  heroAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: GREEN },
+  heroAvatarMore: { backgroundColor: "rgba(255,255,255,0.22)" },
+  heroAvatarText: { fontSize: 13, color: INK },
+
+  notice: { backgroundColor: GREEN_SOFT, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 11 },
+  noticeText: { color: INK, fontSize: 15, textAlign: "center", lineHeight: 21 },
+  errorBox: { backgroundColor: "#FFF4E5", borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, alignItems: "center" },
+  errorText: { color: INK, fontSize: 15, textAlign: "center", lineHeight: 21 },
+  retryText: { color: GREEN, fontSize: 15, marginTop: 4 },
+
+  addCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: GREEN_SOFT, borderRadius: 22, paddingVertical: 12, paddingLeft: 18, paddingRight: 12 },
+  addCardText: { flex: 1, fontSize: 18, color: GREEN },
+  addPlus: { width: 32, height: 32, borderRadius: 16, backgroundColor: GREEN, alignItems: "center", justifyContent: "center" },
+  addPlusText: { color: "white", fontSize: 19, lineHeight: 22 },
+
+  sectionLabel: { fontSize: 13, letterSpacing: 1.2, color: "#7C9488", marginTop: 2, marginBottom: -4 },
+
+  member: {
+    backgroundColor: "white",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: LINE,
+    padding: 15,
+    gap: 11,
+    elevation: 1,
+    shadowColor: "#143F2E",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
   row2: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontSize: 22, fontWeight: "bold", color: INK },
-  rowName: { fontSize: 19, fontWeight: "bold", color: INK },
-  role: { color: "#4a5a50" },
-  km: { fontSize: 19, fontWeight: "bold", color: INK },
-  bar: { height: 10, borderRadius: 5, backgroundColor: "#ddd", overflow: "hidden" },
-  fill: { height: 10, backgroundColor: GREEN },
+  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontSize: 22, color: INK },
+  rowName: { fontSize: 19, color: INK },
+  role: { fontSize: 13, color: MUTED },
+  youChip: { alignSelf: "flex-start", backgroundColor: GREEN_SOFT, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 1, marginTop: 2 },
+  youChipText: { fontSize: 12, color: GREEN },
+  km: { fontSize: 22, lineHeight: 24, color: GREEN },
+  kmUnit: { fontSize: 12, color: MUTED },
+  bar: { height: 8, borderRadius: 4, backgroundColor: "#EDF2EE", overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4, backgroundColor: GREEN },
   actions: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  actionBtn: { flexGrow: 1, alignItems: "center", borderRadius: 20, paddingVertical: 9, paddingHorizontal: 12, borderWidth: 2 },
-  hearBtn: { backgroundColor: GREEN, borderColor: GREEN },
-  hearText: { color: "white", fontSize: 15, fontWeight: "bold" },
-  replyBtn: { backgroundColor: SAFFRON, borderColor: INK },
-  replyText: { color: INK, fontSize: 15, fontWeight: "bold" },
-  sentNote: { color: GREEN, fontSize: 13, fontWeight: "bold" },
-  hint: { fontSize: 15, color: "#4a5a50", textAlign: "center", lineHeight: 22 },
-  shade: { flex: 1, justifyContent: "flex-end", backgroundColor: "#0006" },
-  sheet: { backgroundColor: "white", borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36, alignItems: "center", gap: 10 },
-  modalText: { fontSize: 17, lineHeight: 25, textAlign: "center", color: INK },
-  input: { alignSelf: "stretch", borderWidth: 2, borderColor: GREEN, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, fontSize: 19, color: INK },
-  primary: { alignSelf: "stretch", alignItems: "center", backgroundColor: SAFFRON, borderWidth: 2, borderColor: INK, borderRadius: 30, padding: 14 },
-  primaryText: { fontSize: 19, fontWeight: "bold", color: INK },
-  secondaryBtn: { alignSelf: "stretch", alignItems: "center", backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 30, padding: 12 },
-  secondaryBtnText: { fontSize: 18, fontWeight: "bold", color: GREEN },
-  secondary: { padding: 8 },
-  secondaryText: { fontSize: 17, fontWeight: "bold", color: GREEN },
-  timer: { fontSize: 34, fontWeight: "bold", color: INK },
-  recError: { fontSize: 15, color: "#B00020", textAlign: "center" },
+  actionBtn: { flexGrow: 1, alignItems: "center", justifyContent: "center", borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 },
+  hearBtn: { backgroundColor: GREEN },
+  hearText: { color: "white", fontSize: 15 },
+  replyBtn: { backgroundColor: SAFFRON_SOFT },
+  replyText: { color: INK, fontSize: 15 },
+  sentNote: { color: GREEN, fontSize: 13 },
+
+  emptyCard: { alignItems: "center", backgroundColor: GREEN_MIST, borderRadius: 28, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 20, gap: 8 },
+  emptyArtWrap: { width: 116, height: 116, borderRadius: 58, backgroundColor: GREEN_SOFT, alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: 4 },
+  emptyArt: { width: 54, height: 124, marginTop: 10 },
+  emptyTitle: { fontSize: 21, color: INK, textAlign: "center" },
+  emptyText: { fontSize: 14, color: MUTED, textAlign: "center", lineHeight: 21 },
+  emptyBtn: { alignSelf: "stretch", alignItems: "center", backgroundColor: GREEN, borderRadius: 18, paddingVertical: 14, marginTop: 6 },
+  emptyBtnText: { color: "white", fontSize: 18 },
+
+  shade: { flex: 1, justifyContent: "flex-end", backgroundColor: "#00000055" },
+  sheet: { backgroundColor: "white", borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 32, alignItems: "center", gap: 10 },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#DCE5DF", marginBottom: 6 },
+  sheetTitle: { fontSize: 24, color: INK, textAlign: "center" },
+  modalText: { fontSize: 16, lineHeight: 24, textAlign: "center", color: MUTED },
+  input: { alignSelf: "stretch", backgroundColor: GREEN_MIST, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 13, fontSize: 18, color: INK },
+  primary: { alignSelf: "stretch", alignItems: "center", backgroundColor: GREEN, borderRadius: 16, paddingVertical: 14, marginTop: 2 },
+  primaryText: { fontSize: 18, color: "white" },
+  stopBtn: { backgroundColor: RED },
+  secondaryBtn: { alignSelf: "stretch", alignItems: "center", backgroundColor: "white", borderWidth: 1, borderColor: LINE, borderRadius: 16, paddingVertical: 12 },
+  secondaryBtnText: { fontSize: 17, color: GREEN },
+  secondary: { paddingVertical: 8, paddingHorizontal: 12 },
+  secondaryText: { fontSize: 16, color: MUTED },
+  timer: { fontSize: 40, lineHeight: 46, color: INK },
+  recError: { fontSize: 14, color: RED, textAlign: "center" },
 });

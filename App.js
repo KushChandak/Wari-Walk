@@ -9,6 +9,9 @@ import { STORY_LABELS } from "./story_labels";
 import { useDailySteps } from "./useDailySteps";
 import SetupScreen from "./SetupScreen";
 import DindiScreen from "./DindiScreen";
+import AssistantScreen from "./AssistantScreen";
+import AssistantOrb from "./AssistantOrb";
+import { loadCheckin, loadTrusted, saveCheckin, saveTrusted } from "./assistant";
 import { getStoryDub, parseJoinCode, requestStoryDub } from "./dindi";
 import { DEFAULT_LANG, LANGUAGES, isLanguage, languageInfo, localizeDigits, makeT } from "./i18n";
 
@@ -71,6 +74,17 @@ export default function App() {
   const [today, setToday] = useState(localDateString()); // refreshed when the app comes back to the foreground
   const [joinCode, setJoinCode] = useState(null); // invite code from a dindi link, waiting to be joined
   const [dub, setDub] = useState(null); // on-demand dub state: { storyId, lang, status, progress, url, text, error }
+  const [assistantOpen, setAssistantOpen] = useState(false); // voice assistant screen
+  const [assistantMood, setAssistantMood] = useState(null); // mood passed to the assistant greeting
+  const [checkin, setCheckin] = useState(false); // "How was your day?" popup
+  const [mood, setMood] = useState(null); // today's mood: good | okay | not_good
+  const [trusted, setTrusted] = useState({ name: "", phone: "" }); // trusted person, saved on this phone
+  const [checkinLoaded, setCheckinLoaded] = useState(false);
+  const checkinDate = useRef(null); // YYYY-MM-DD of the last check-in
+  const checkinLoadedRef = useRef(false);
+  const pendingCheckin = useRef(false); // a stop was reached; ask when its story sheet closes
+  const setupRef = useRef(setup);
+  setupRef.current = setup;
   const scroll = useRef(null);
   const loadedStory = useRef(null); // id of the story currently loaded in the audio player
   const currentStoryId = useRef(null); // story selected in the sheet
@@ -118,10 +132,69 @@ export default function App() {
   // Refresh the day count when the app comes back to the foreground (e.g. next morning)
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") setToday(localDateString());
+      if (state === "active") {
+        setToday(localDateString());
+        maybeCheckin(false);
+      }
     });
     return () => sub.remove();
   }, []);
+
+  // Load the trusted person and today's check-in from this phone
+  useEffect(() => {
+    loadTrusted()
+      .then((t) => {
+        if (t.name) setTrusted(t);
+      })
+      .catch(() => {});
+    loadCheckin()
+      .then((c) => {
+        if (c) {
+          checkinDate.current = c.date;
+          if (c.date === localDateString()) setMood(c.mood);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        checkinLoadedRef.current = true;
+        setCheckinLoaded(true);
+      });
+  }, []);
+
+  // After 7 pm, ask how the day was (once a day)
+  useEffect(() => {
+    if (setup === "done" && checkinLoaded) maybeCheckin(false);
+  }, [setup, checkinLoaded]);
+
+  // Show the "How was your day?" popup if it has not been answered today.
+  // force = true when a stop is reached (any time of day).
+  function maybeCheckin(force) {
+    if (setupRef.current !== "done" || !checkinLoadedRef.current) return;
+    if (checkinDate.current === localDateString()) return;
+    if (!force && new Date().getHours() < 19) return;
+    setCheckin(true);
+  }
+
+  // The mood buttons: save it, then open the assistant with a matching greeting
+  function chooseMood(m) {
+    const date = localDateString();
+    checkinDate.current = date;
+    setMood(m);
+    saveCheckin(date, m).catch(() => {});
+    setCheckin(false);
+    setAssistantMood(m);
+    setAssistantOpen(true);
+  }
+
+  function openAssistant() {
+    setAssistantMood(null);
+    setAssistantOpen(true);
+  }
+
+  function handleSaveTrusted(t) {
+    setTrusted(t);
+    saveTrusted(t).catch(() => {});
+  }
 
   // A dindi invite link opened the app: wariwalk://join/<code> or https://<server>/join/<code>
   useEffect(() => {
@@ -270,6 +343,11 @@ export default function App() {
     loadedStory.current = null;
     setCard(null);
     setDub(null);
+    // Reached a stop and finished with its stories: ask how the day was
+    if (pendingCheckin.current) {
+      pendingCheckin.current = false;
+      maybeCheckin(true);
+    }
   }
 
   function playStory(stopIdx, idx) {
@@ -401,6 +479,7 @@ export default function App() {
     if (reached >= 0) {
       setWalking(false);
       openStop(reached);
+      pendingCheckin.current = true;
     }
   }, [km]);
 
@@ -466,6 +545,10 @@ export default function App() {
               <Text style={styles.stepNote}>{T("map.stepsUnavailable")}</Text>
             )}
           </View>
+          <Pressable testID="assistant-open-btn" style={styles.assistantBtn} onPress={openAssistant}>
+            <AssistantOrb size={22} state="idle" animated={false} />
+            <Text style={styles.assistantBtnText}>{T("assistant.button")}</Text>
+          </Pressable>
           <Pressable style={styles.lang} onPress={() => setLangMenu(true)}>
             <Text style={styles.greenText}>{languageInfo(lang).native} ▾</Text>
           </Pressable>
@@ -523,7 +606,7 @@ export default function App() {
             {card === "about" ? (
               <>
                 <Text style={styles.story}>
-                  {T("about.art")}{"\n\n"}{T("about.audio")}{"\n"}{T("about.translations")}
+                  {T("about.art")}{"\n\n"}{T("about.audio")}{"\n"}{T("about.translations")}{"\n"}{T("about.assistant")}
                 </Text>
                 <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("close")}</Text></Pressable>
               </>
@@ -633,6 +716,48 @@ export default function App() {
           </View>
         </View>
       </Modal>
+
+      {/* End of day / end of walk: "How was your day?" */}
+      <Modal visible={checkin} transparent animationType="slide" onRequestClose={() => setCheckin(false)}>
+        <View style={styles.shade}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.checkinTitle}>{T("checkin.title")}</Text>
+            <Text style={styles.checkinQuestion}>{T("checkin.question")}</Text>
+            <Pressable style={styles.moodBtn} onPress={() => chooseMood("good")}>
+              <Text style={styles.moodEmoji}>😊</Text>
+              <Text style={styles.moodText}>{T("checkin.good")}</Text>
+            </Pressable>
+            <Pressable style={styles.moodBtn} onPress={() => chooseMood("okay")}>
+              <Text style={styles.moodEmoji}>🙂</Text>
+              <Text style={styles.moodText}>{T("checkin.okay")}</Text>
+            </Pressable>
+            <Pressable style={styles.moodBtn} onPress={() => chooseMood("not_good")}>
+              <Text style={styles.moodEmoji}>😟</Text>
+              <Text style={styles.moodText}>{T("checkin.notGood")}</Text>
+            </Pressable>
+            <Pressable style={styles.moodLater} onPress={() => setCheckin(false)}>
+              <Text style={styles.moodLaterText}>{T("checkin.later")}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Voice assistant */}
+      <AssistantScreen
+        visible={assistantOpen}
+        lang={lang}
+        context={{
+          km: Math.floor(km),
+          stepsToday: steps,
+          nextStop: next >= 0 ? T(STOPS[next].key) : T("map.wariComplete"),
+          days,
+        }}
+        mood={assistantMood}
+        trusted={trusted}
+        onSaveTrusted={handleSaveTrusted}
+        onClose={() => setAssistantOpen(false)}
+      />
     </View>
   );
 }
@@ -655,6 +780,8 @@ const styles = StyleSheet.create({
   steps: { fontSize: 36, fontWeight: "bold", color: INK },
   stepNote: { fontSize: 16, fontWeight: "bold", color: INK, paddingVertical: 8 },
   small: { fontSize: 16 },
+  assistantBtn: { alignSelf: "flex-end", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 16, paddingLeft: 4, paddingRight: 14, paddingVertical: 2 },
+  assistantBtnText: { color: GREEN, fontWeight: "bold", fontSize: 16 },
   lang: { alignSelf: "flex-end", backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 },
   greenText: { color: GREEN, fontWeight: "bold", fontSize: 16 },
   langModal: { flex: 1, backgroundColor: "#0006" },
@@ -686,4 +813,12 @@ const styles = StyleSheet.create({
   playText: { fontSize: 19, fontWeight: "bold", color: INK },
   stampCount: { fontSize: 16, fontWeight: "bold", color: GREEN },
   close: { alignSelf: "stretch", alignItems: "center", backgroundColor: GREEN, borderRadius: 30, padding: 14 },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#DCE5DF", marginBottom: 4 },
+  checkinTitle: { fontSize: 25, fontWeight: "bold", color: INK, textAlign: "center" },
+  checkinQuestion: { fontSize: 15, color: "#5E6F66", textAlign: "center", marginBottom: 4 },
+  moodBtn: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#F4F8F5", borderRadius: 18, paddingVertical: 13, paddingHorizontal: 18 },
+  moodEmoji: { fontSize: 24 },
+  moodText: { fontSize: 19, fontWeight: "bold", color: INK },
+  moodLater: { paddingVertical: 8, paddingHorizontal: 12 },
+  moodLaterText: { fontSize: 16, fontWeight: "bold", color: "#5E6F66" },
 });
