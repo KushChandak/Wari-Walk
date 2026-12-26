@@ -86,9 +86,27 @@ As checked on 24 December:
 - Tested: 14 server unit tests pass; full two-device invite/join/cheer flow on web (Playwright with fake mic); deep link on the real phone reached the server lookup.
 - **Hosted server needs the updated `app.py` uploaded** (cheers endpoints were added after the first deploy) and the web app reloaded.
 
+## Languages (UI) — Sarvam Mayura
+
+- 11 UI languages: Marathi (default), Hindi, Bengali, Gujarati, Kannada, Malayalam, Odia, Punjabi, Tamil, Telugu, English.
+- `translate_ui.py` generates `translations.js` using Sarvam AI Mayura (`mayura:v1`, formal mode, native script/numerals). English is the source; Marathi is hand-written; stop names are transliterated with Sarvam Transliteration (Marathi input, `auto` source). Cache in `.translation_cache.json` (gitignored); manual fixes in `OVERRIDES`. Commands: `python translate_ui.py --dry-run`, `python translate_ui.py` (only missing strings call the API), `--force`, `--lang hi`.
+- `i18n.js`: `makeT(lang)` → `T(key, { name, link })`, `localizeDigits(lang, n)`, `LANGUAGES`, `languageInfo`. Placeholder tokens kept by Mayura: `#NAME#`, `$DINDI$`, `&APP&`, `@WARI@`, `~ALANDI~`, `^PANDHARPUR^`, `%LINK%`.
+- Setup screen: language dropdown (all 11). Map screen: language button opens a vertical dropdown menu. Language saved in `wari-walk/setup` as `lang` code (`mr`, `hi`, …, `en`); old `mr`/`en` values still work.
+- Stories (text, audio, labels) are still Marathi only; non-Marathi UI shows English story labels and a note. Story translations are a later task.
+
+## Stories in other languages — on-demand Sarvam Dubbing
+
+- Stories are **not** pre-translated. When the app language is not Marathi, tapping a story asks the server to dub it with the **Sarvam Dubbing API** (speech-to-speech, `voice_cloning: true` keeps Neha's voice, `register: "classic-colloquial"`, `export_options: ["audio", "srt"]`).
+- Server (`wari-walk-server/app.py`): `POST /api/stories/dub {storyId, lang}` creates the job (uploads `audio/mr/<storyId>.mp3`), `GET /api/stories/dub` polls Sarvam and when done downloads the WAV + SRT, converts WAV → 48 kbps mono MP3 with `lameenc`, stores `dubbed/<storyId>/<lang>.mp3` and the SRT text; `GET /api/stories/audio/<storyId>/<lang>` serves it. Cached per (story, lang). Budget cap `DUB_BUDGET_MINUTES` (default 20 ≈ ₹800 at ₹40/min per language). Odia maps to `or-IN` for Dubbing.
+- Server needs `SARVAM_API_KEY` in the PythonAnywhere WSGI file, `stories_manifest.json`, `audio/mr/` (from `audio_mr.zip`), and `pip install --user -r requirements.txt` (adds `lameenc`). PythonAnywhere allowlist includes `api.sarvam.ai` and `*.amazonaws.com`.
+- App (`App.js`): for `lang !== "mr"`, `playStory`/`togglePlay` call `requestStoryDub` then poll `getStoryDub` every 4 s; shows "Dubbing the story…" state, plays the dubbed URL, shows the translated text from the SRT, falls back to bundled Marathi audio on failure/budget. `dindi.js` has `requestStoryDub`/`getStoryDub`.
+- Story labels: `translate_story_labels.py` → `story_labels.js` (8 unique labels × 9 languages via Mayura, Indic-to-Indic from Marathi).
+- Tested locally with real Sarvam Dubbing (Pune story 1 & 2 in Hindi, ~₹32): job completes in ~40–70 s, exports appear ~30 s later, MP3 ~220 KB for 37 s. Web Playwright test passed (processing → done → Hindi text + audio, no errors).
+- **Not yet uploaded to PythonAnywhere** — needs the new `app.py`, `requirements.txt`, `stories_manifest.json`, `audio_mr.zip` (unzip to `audio/mr/`), WSGI env vars, reload.
+
 ## Next steps
 
-1. Upload updated `app.py` to PythonAnywhere and reload the web app.
+1. Upload to PythonAnywhere: `app.py`, `requirements.txt`, `stories_manifest.json`, `audio_mr.zip` (unzip to `audio/mr/`), add `SARVAM_API_KEY` + `DUB_BUDGET_MINUTES` to the WSGI file, `pip install --user -r requirements.txt`, reload. Then test a Hindi story on the phone.
 2. **Step test:** install the debug APK, start tracking, close the app, walk 100 steps, reopen and compare.
 3. Test the Dindi flow on two real phones (share link on WhatsApp → open → join → both see each other → send/hear a voice cheer).
 4. Build the release APK (standalone, JS + 42 MP3s bundled).

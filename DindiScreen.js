@@ -22,6 +22,7 @@ import {
   sendCheer,
   syncDindi,
 } from "./dindi";
+import { localizeDigits, makeT } from "./i18n";
 
 const GREEN = "#1E5B43", SAFFRON = "#FFB347", INK = "#1F2A24";
 const COLORS = [SAFFRON, "#9CCBE0", "#F4A6A6", "#B8D8A0", "#D6B4E8", "#F2C879"];
@@ -36,9 +37,9 @@ function mimeForUri(uri) {
   return Platform.OS === "web" ? "audio/webm" : "audio/mp4";
 }
 
-export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) {
-  const T = (m, e) => (mr ? m : e);
-  const N = (n) => (mr ? String(n).replace(/\d/g, (d) => "०१२३४५६७८९"[d]) : String(n));
+export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled }) {
+  const T = makeT(lang);
+  const N = (n) => localizeDigits(lang, n);
   const formatTime = (ms) => {
     const s = Math.max(0, Math.round((ms || 0) / 1000));
     return N(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
@@ -141,7 +142,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       } catch (e) {
         if (cancelled || !alive.current) return;
         if (e.code === "not_found" || e.status === 404) {
-          setNotice(T("ही लिंक चुकीची आहे किंवा सापडली नाही.", "This invite link is invalid or was not found."));
+          setNotice(T("dindi.invalidLink"));
         } else {
           setError(e.message);
         }
@@ -222,12 +223,9 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       setMembers(data.members || []);
       setStatus("ready");
       lastSyncedKm.current = Math.floor(kmRef.current);
-      const message = T(
-        `वारी वॉकवर माझ्या दिंडीत सामील व्हा: ${data.link}`,
-        `Join my dindi on Wari Walk: ${data.link}`
-      );
+      const message = T("dindi.inviteMessage", { link: data.link });
       try {
-        await Share.share({ message, title: T("वारी वॉक दिंडी", "Wari Walk dindi") });
+        await Share.share({ message, title: T("dindi.inviteTitle") });
       } catch (shareError) {
         // Sharing not available (for example on web): show the link instead
         setNotice(data.link);
@@ -273,20 +271,15 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       setJoinInfo(null);
       loadCheers(next);
       if (data.already) {
-        setNotice(T("ही तुमचीच लिंक आहे.", "That's your own invite link."));
+        setNotice(T("dindi.ownLink"));
       } else {
-        setNotice(
-          T(
-            `तुम्ही आणि ${data.referrer.name} आता एका दिंडीत आहात!`,
-            `You and ${data.referrer.name} are now in the same dindi!`
-          )
-        );
+        setNotice(T("dindi.nowInSameDindi", { name: data.referrer.name }));
       }
     } catch (e) {
       if (!alive.current) return;
       if (e.code === "not_found" || e.status === 404) {
         setJoinInfo(null);
-        setNotice(T("ही लिंक चुकीची आहे किंवा सापडली नाही.", "This invite link is invalid or was not found."));
+        setNotice(T("dindi.invalidLink"));
       } else {
         setError(e.message);
       }
@@ -345,7 +338,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
     try {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        setRecError(T("मायक्रोफोनची परवानगी द्या.", "Please allow microphone access."));
+        setRecError(T("dindi.micPermission"));
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -353,7 +346,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       recorder.record();
       setRecState("recording");
     } catch (e) {
-      setRecError(T("रेकॉर्डिंग सुरू होऊ शकली नाही.", "Could not start recording."));
+      setRecError(T("dindi.recordStartFailed"));
       setRecState("idle");
     }
   }
@@ -367,7 +360,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       const uri = recorder.uri || recorderState.url;
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       if (!uri) {
-        setRecError(T("रेकॉर्डिंग जतन झाली नाही.", "The recording was not saved."));
+        setRecError(T("dindi.recordNotSaved"));
         setRecState("idle");
         return;
       }
@@ -376,7 +369,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       setRecordedDuration(duration);
       setRecState("recorded");
     } catch (e) {
-      setRecError(T("रेकॉर्डिंग थांबवता आली नाही.", "Could not stop recording."));
+      setRecError(T("dindi.recordStopFailed"));
       setRecState("idle");
     } finally {
       stopping.current = false;
@@ -406,7 +399,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       setRecordingFor(null);
       setRecState("idle");
       setRecordedUri(null);
-      setNotice(T(`✓ ${name} यांना शाब्बासकी पाठवली!`, `✓ Cheer sent to ${name}!`));
+      setNotice(`✓ ${T("dindi.cheerSentTo", { name })}`);
       loadCheers(identity);
     } catch (e) {
       if (!alive.current) return;
@@ -433,18 +426,15 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
   }
 
   function errorText(code) {
-    if (code === "not_configured") return T("सर्व्हरचा पत्ता सेट केलेला नाही.", "The server address is not set yet.");
-    if (code === "timeout") return T("सर्व्हरने उत्तर दिले नाही. पुन्हा प्रयत्न करा.", "The server did not respond. Try again.");
-    if (code === "not_in_dindi") return T("हे व्यक्ती तुमच्या दिंडीत नाहीत.", "This person is not in your dindi.");
-    return T(
-      "सर्व्हरशी संपर्क होत नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.",
-      "Couldn't reach the server. Check the internet and try again."
-    );
+    if (code === "not_configured") return T("dindi.serverNotSet");
+    if (code === "timeout") return T("dindi.serverTimeout");
+    if (code === "not_in_dindi") return T("dindi.notInDindi");
+    return T("dindi.serverError");
   }
 
   const selfFallback = {
     id: identity?.deviceId || "me",
-    name: identity?.name || T("तुम्ही", "You"),
+    name: identity?.name || T("you"),
     km: Math.floor(km),
     me: true,
   };
@@ -458,18 +448,18 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.heading}>{T("आपली दिंडी", "Our dindi")}</Text>
+        <Text style={styles.heading}>{T("dindi.heading")}</Text>
 
         <View style={styles.total}>
-          <Text style={styles.white}>{T("आपण मिळून चाललो", "Walked together")}</Text>
+          <Text style={styles.white}>{T("dindi.walkedTogether")}</Text>
           <Text style={[styles.white, styles.totalKm]}>
-            {N(Math.floor(total))} {T("किमी", "km")}
+            {N(Math.floor(total))} {T("km")}
           </Text>
         </View>
 
         <Pressable style={[styles.addBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={startAddPeople}>
           <Text style={styles.addText}>
-            {busy ? T("थांबा…", "Please wait…") : T("👥 माणसे जोडा", "👥 Add people")}
+            {busy ? T("pleaseWait") : `👥 ${T("dindi.addPeople")}`}
           </Text>
         </Pressable>
 
@@ -484,7 +474,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
         {error && (
           <Pressable style={styles.errorBox} onPress={() => identity?.name && refresh(identity, identity.name)}>
             <Text style={styles.errorText}>{errorText(error)}</Text>
-            <Text style={styles.retryText}>{T("पुन्हा प्रयत्न करा", "Tap to retry")}</Text>
+            <Text style={styles.retryText}>{T("retry")}</Text>
           </Pressable>
         )}
 
@@ -500,10 +490,10 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowName}>{m.name}</Text>
-                  <Text style={styles.role}>{m.me ? T("तुम्ही", "You") : T("दिंडीत", "In your dindi")}</Text>
+                  <Text style={styles.role}>{m.me ? (identity?.name ? T("you") : "") : T("dindi.inYourDindi")}</Text>
                 </View>
                 <Text style={styles.km}>
-                  {N(Math.floor(m.km))} {T("किमी", "km")}
+                  {N(Math.floor(m.km))} {T("km")}
                 </Text>
               </View>
               <View style={styles.bar}>
@@ -516,32 +506,25 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
                     <Pressable style={[styles.actionBtn, styles.hearBtn]} onPress={() => playCheer(from)}>
                       <Text style={styles.hearText}>
                         {playingThis
-                          ? T("⏸ थांबा", "⏸ Stop")
-                          : from.heard
-                            ? T("▶ शाब्बासकी ऐका", "▶ Hear cheer")
-                            : T("▶ शाब्बासकी ऐका • नवीन", "▶ Hear cheer • new")}
+                          ? `⏸ ${T("stop")}`
+                          : `▶ ${T("dindi.hearCheer")}${from.heard ? "" : ` • ${T("dindi.new")}`}`}
                       </Text>
                     </Pressable>
                   )}
                   <Pressable style={[styles.actionBtn, styles.replyBtn]} onPress={() => openRecorder(m)}>
-                    <Text style={styles.replyText}>{T("🎤 उत्तर द्या", "🎤 Reply")}</Text>
+                    <Text style={styles.replyText}>{`🎤 ${T("dindi.reply")}`}</Text>
                   </Pressable>
                 </View>
               )}
               {!m.me && to && (
-                <Text style={styles.sentNote}>{T("✓ तुमची शाब्बासकी पाठवली", "✓ Your cheer was sent")}</Text>
+                <Text style={styles.sentNote}>{`✓ ${T("dindi.cheerSent")}`}</Text>
               )}
             </View>
           );
         })}
 
         {list.length <= 1 && status === "ready" && (
-          <Text style={styles.hint}>
-            {T(
-              "अजून कोणी नाही. 'माणसे जोडा' दाबा, लिंक व्हॉट्सअॅपवर पाठवा आणि ते तुमच्या दिंडीत जोडले जातील.",
-              "No one yet. Tap 'Add people', send the link on WhatsApp, and they'll be added to your dindi."
-            )}
-          </Text>
+          <Text style={styles.hint}>{T("dindi.emptyHint")}</Text>
         )}
       </ScrollView>
 
@@ -551,18 +534,15 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
           <View style={styles.sheet}>
             {joinInfo ? (
               <>
-                <Text style={styles.heading}>{T("दिंडीत सामील व्हा", "Join the dindi")}</Text>
+                <Text style={styles.heading}>{T("dindi.joinTitle")}</Text>
                 <Text style={styles.modalText}>
-                  {T(
-                    `${joinInfo.referrerName} तुम्हाला आपल्या दिंडीत जोडत आहेत.`,
-                    `${joinInfo.referrerName} invited you to their dindi.`
-                  )}
+                  {T("dindi.invitedYou", { name: joinInfo.referrerName })}
                 </Text>
                 <TextInput
                   style={styles.input}
                   value={nameInput}
                   onChangeText={setNameInput}
-                  placeholder={T("तुमचे नाव", "Your name")}
+                  placeholder={T("dindi.yourName")}
                   placeholderTextColor="#8a948d"
                   maxLength={40}
                   autoFocus
@@ -572,23 +552,21 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
                   disabled={busy || !nameInput.trim()}
                   onPress={confirmJoin}
                 >
-                  <Text style={styles.primaryText}>{busy ? T("थांबा…", "Please wait…") : T("सामील व्हा", "Join")}</Text>
+                  <Text style={styles.primaryText}>{busy ? T("pleaseWait") : T("dindi.join")}</Text>
                 </Pressable>
                 <Pressable style={styles.secondary} onPress={closeModal}>
-                  <Text style={styles.secondaryText}>{T("नको", "Not now")}</Text>
+                  <Text style={styles.secondaryText}>{T("dindi.notNow")}</Text>
                 </Pressable>
               </>
             ) : (
               <>
-                <Text style={styles.heading}>{T("तुमचे नाव", "Your name")}</Text>
-                <Text style={styles.modalText}>
-                  {T("दिंडीतले लोक तुम्हाला या नावाने पाहतील.", "People in the dindi will see you by this name.")}
-                </Text>
+                <Text style={styles.heading}>{T("dindi.yourName")}</Text>
+                <Text style={styles.modalText}>{T("dindi.nameHint")}</Text>
                 <TextInput
                   style={styles.input}
                   value={nameInput}
                   onChangeText={setNameInput}
-                  placeholder={T("तुमचे नाव", "Your name")}
+                  placeholder={T("dindi.yourName")}
                   placeholderTextColor="#8a948d"
                   maxLength={40}
                   autoFocus
@@ -598,10 +576,10 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
                   disabled={busy || !nameInput.trim()}
                   onPress={saveNameAndInvite}
                 >
-                  <Text style={styles.primaryText}>{T("पुढे", "Next")}</Text>
+                  <Text style={styles.primaryText}>{T("dindi.next")}</Text>
                 </Pressable>
                 <Pressable style={styles.secondary} onPress={closeModal}>
-                  <Text style={styles.secondaryText}>{T("रद्द करा", "Cancel")}</Text>
+                  <Text style={styles.secondaryText}>{T("cancel")}</Text>
                 </Pressable>
               </>
             )}
@@ -613,18 +591,16 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
       <Modal visible={!!recordingFor} transparent animationType="slide" onRequestClose={closeRecorder}>
         <View style={styles.shade}>
           <View style={styles.sheet}>
-            <Text style={styles.heading}>{T("शाब्बासकी पाठवा", "Send a cheer")}</Text>
+            <Text style={styles.heading}>{T("dindi.sendCheer")}</Text>
             <Text style={styles.modalText}>
-              {recordingFor
-                ? T(`${recordingFor.name} यांना तुमचा आवाज ऐकू येईल.`, `${recordingFor.name} will hear your voice.`)
-                : ""}
+              {recordingFor ? T("dindi.willHearVoice", { name: recordingFor.name }) : ""}
             </Text>
 
             {recState === "recording" ? (
               <>
                 <Text style={styles.timer}>{formatTime(recorderState.durationMillis)}</Text>
                 <Pressable style={styles.primary} onPress={stopRecording}>
-                  <Text style={styles.primaryText}>{T("⏹ थांबवा", "⏹ Stop")}</Text>
+                  <Text style={styles.primaryText}>{`⏹ ${T("stop")}`}</Text>
                 </Pressable>
               </>
             ) : recState === "recorded" || recState === "sending" ? (
@@ -635,14 +611,14 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
                   disabled={recState === "sending"}
                   onPress={previewRecording}
                 >
-                  <Text style={styles.secondaryBtnText}>{T("▶ ऐका", "▶ Listen")}</Text>
+                  <Text style={styles.secondaryBtnText}>{`▶ ${T("listen")}`}</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.primary, recState === "sending" && { opacity: 0.6 }]}
                   disabled={recState === "sending"}
                   onPress={sendRecording}
                 >
-                  <Text style={styles.primaryText}>{recState === "sending" ? T("पाठवत आहे…", "Sending…") : T("पाठवा", "Send")}</Text>
+                  <Text style={styles.primaryText}>{recState === "sending" ? T("dindi.sending") : T("dindi.send")}</Text>
                 </Pressable>
                 <Pressable
                   style={styles.secondary}
@@ -653,16 +629,14 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
                     setRecError(null);
                   }}
                 >
-                  <Text style={styles.secondaryText}>{T("पुन्हा रेकॉर्ड करा", "Record again")}</Text>
+                  <Text style={styles.secondaryText}>{T("dindi.recordAgain")}</Text>
                 </Pressable>
               </>
             ) : (
               <>
-                <Text style={styles.modalText}>
-                  {T("🎤 दाबा आणि १५ सेकंदांपर्यंत बोला.", "Tap and speak for up to 15 seconds.")}
-                </Text>
+                <Text style={styles.modalText}>{T("dindi.recordHint")}</Text>
                 <Pressable style={styles.primary} onPress={startRecording}>
-                  <Text style={styles.primaryText}>{T("🎤 रेकॉर्ड करा", "🎤 Record")}</Text>
+                  <Text style={styles.primaryText}>{`🎤 ${T("dindi.record")}`}</Text>
                 </Pressable>
               </>
             )}
@@ -670,7 +644,7 @@ export default function DindiScreen({ mr, km, endKm, joinCode, onJoinHandled }) 
             {recError && <Text style={styles.recError}>{recError}</Text>}
             {recState !== "sending" && (
               <Pressable style={styles.secondary} onPress={closeRecorder}>
-                <Text style={styles.secondaryText}>{T("रद्द करा", "Cancel")}</Text>
+                <Text style={styles.secondaryText}>{T("cancel")}</Text>
               </Pressable>
             )}
           </View>
@@ -686,8 +660,8 @@ const styles = StyleSheet.create({
   white: { color: "white" },
   total: { backgroundColor: GREEN, borderRadius: 22, padding: 14, alignItems: "center" },
   totalKm: { fontSize: 40, fontWeight: "bold" },
-  addBtn: { backgroundColor: GREEN, borderWidth: 2, borderColor: INK, borderRadius: 30, paddingVertical: 14, alignItems: "center" },
-  addText: { color: "white", fontSize: 19, fontWeight: "bold" },
+  addBtn: { backgroundColor: GREEN, borderWidth: 2, borderColor: INK, borderRadius: 30, paddingVertical: 12, paddingHorizontal: 14, alignItems: "center" },
+  addText: { color: "white", fontSize: 17, fontWeight: "bold", textAlign: "center" },
   notice: { backgroundColor: "#EAF4EE", borderWidth: 2, borderColor: GREEN, borderRadius: 16, padding: 12 },
   noticeText: { color: INK, fontSize: 15, textAlign: "center" },
   errorBox: { backgroundColor: "#FFF4E5", borderWidth: 2, borderColor: "#D9822B", borderRadius: 16, padding: 12, alignItems: "center" },

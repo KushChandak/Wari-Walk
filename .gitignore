@@ -38,6 +38,9 @@ yarn-error.*
 # TTS chunk cache
 .audio_cache/
 
+# Mayura translation cache
+.translation_cache.json
+
 # typescript
 *.tsbuildinfo
 

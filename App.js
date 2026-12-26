@@ -5,10 +5,12 @@ import { Asset } from "expo-asset";
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { STOPS } from "./stops";
 import { STORIES } from "./stories";
+import { STORY_LABELS } from "./story_labels";
 import { useDailySteps } from "./useDailySteps";
 import SetupScreen from "./SetupScreen";
 import DindiScreen from "./DindiScreen";
-import { parseJoinCode } from "./dindi";
+import { getStoryDub, parseJoinCode, requestStoryDub } from "./dindi";
+import { DEFAULT_LANG, LANGUAGES, isLanguage, languageInfo, localizeDigits, makeT } from "./i18n";
 
 const GREEN = "#1E5B43", SAFFRON = "#FFB347", INK = "#1F2A24";
 const SETUP_KEY = "wari-walk/setup";
@@ -57,7 +59,8 @@ function roadPoint(km) {
 export default function App() {
   // State: when any of these change, the screen redraws
   const [demoKm, setDemoKm] = useState(0); // extra distance from the demo button
-  const [mr, setMr] = useState(true);
+  const [lang, setLang] = useState(DEFAULT_LANG); // UI language code, e.g. "mr", "hi", "en"
+  const [langMenu, setLangMenu] = useState(false); // language dropdown on the map screen
   const [tab, setTab] = useState(0);
   const [card, setCard] = useState(null);
   const [storyIndex, setStoryIndex] = useState(0);
@@ -67,8 +70,13 @@ export default function App() {
   const [startDate, setStartDate] = useState(null); // YYYY-MM-DD, set when setup is first finished
   const [today, setToday] = useState(localDateString()); // refreshed when the app comes back to the foreground
   const [joinCode, setJoinCode] = useState(null); // invite code from a dindi link, waiting to be joined
+  const [dub, setDub] = useState(null); // on-demand dub state: { storyId, lang, status, progress, url, text, error }
   const scroll = useRef(null);
   const loadedStory = useRef(null); // id of the story currently loaded in the audio player
+  const currentStoryId = useRef(null); // story selected in the sheet
+  const dubCache = useRef({}); // "storyId|lang" -> { url, text }
+  const dubTimer = useRef(null);
+  const dubAlive = useRef(true);
   const player = useAudioPlayer(null);
   const audioStatus = useAudioPlayerStatus(player);
   const { width, height } = useWindowDimensions();
@@ -84,7 +92,7 @@ export default function App() {
         if (!alive) return;
         if (raw) {
           const saved = JSON.parse(raw);
-          if (saved.lang === "en") setMr(false);
+          if (isLanguage(saved.lang)) setLang(saved.lang);
           if (saved.done) {
             let sd = saved.startDate;
             if (!sd) {
@@ -145,6 +153,15 @@ export default function App() {
     setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
   }, []);
 
+  // Stop any dub polling when the app unmounts
+  useEffect(() => {
+    dubAlive.current = true;
+    return () => {
+      dubAlive.current = false;
+      if (dubTimer.current) clearTimeout(dubTimer.current);
+    };
+  }, []);
+
   // Mark a story as heard (stamp) and save it
   function markHeard(id) {
     setHeard((old) => {
@@ -163,36 +180,158 @@ export default function App() {
     if (story) markHeard(story.id);
   }, [audioStatus?.didJustFinish]);
 
-  function openStop(i) {
-    setStoryIndex(0);
-    setCard(i);
+  function stopDubPolling() {
+    if (dubTimer.current) {
+      clearTimeout(dubTimer.current);
+      dubTimer.current = null;
+    }
   }
 
-  function closeCard() {
-    player.pause();
-    loadedStory.current = null;
-    setCard(null);
+  function playDubUrl(url) {
+    player.replace({ uri: url });
+    player.play();
   }
 
-  function playStory(stopIdx, idx) {
-    const story = STORIES[stopIdx][idx];
-    setStoryIndex(idx);
+  function playMarathi(story) {
     loadedStory.current = story.id;
     player.replace(audioSource(story.audio));
     player.play();
   }
 
+  // Poll the server while Sarvam dubs the story, then play it
+  function pollDub(story, dubLang, key) {
+    stopDubPolling();
+    dubTimer.current = setTimeout(async () => {
+      if (!dubAlive.current || currentStoryId.current !== story.id) return;
+      try {
+        const res = await getStoryDub(story.id, dubLang);
+        if (!dubAlive.current || currentStoryId.current !== story.id) return;
+        if (res.status === "done") {
+          dubCache.current[key] = { url: res.url, text: res.text };
+          setDub({ storyId: story.id, lang: dubLang, status: "done", progress: 100, url: res.url, text: res.text });
+          loadedStory.current = story.id;
+          playDubUrl(res.url);
+        } else if (res.status === "failed") {
+          setDub({ storyId: story.id, lang: dubLang, status: "failed", error: res.error });
+        } else {
+          setDub((old) => (old && old.storyId === story.id ? { ...old, progress: res.progress || 0 } : old));
+          pollDub(story, dubLang, key);
+        }
+      } catch (e) {
+        if (!dubAlive.current || currentStoryId.current !== story.id) return;
+        setDub({ storyId: story.id, lang: dubLang, status: "failed", error: e.code || e.message });
+      }
+    }, 4000);
+  }
+
+  // Ask the server to dub this story into the current language (cached after the first time)
+  function startDub(story, dubLang) {
+    stopDubPolling();
+    const key = `${story.id}|${dubLang}`;
+    const cached = dubCache.current[key];
+    if (cached) {
+      setDub({ storyId: story.id, lang: dubLang, status: "done", progress: 100, url: cached.url, text: cached.text });
+      loadedStory.current = story.id;
+      playDubUrl(cached.url);
+      return;
+    }
+    setDub({ storyId: story.id, lang: dubLang, status: "processing", progress: 0 });
+    loadedStory.current = null;
+    requestStoryDub(story.id, dubLang)
+      .then((res) => {
+        if (!dubAlive.current || currentStoryId.current !== story.id) return;
+        if (res.status === "done") {
+          dubCache.current[key] = { url: res.url, text: res.text };
+          setDub({ storyId: story.id, lang: dubLang, status: "done", progress: 100, url: res.url, text: res.text });
+          loadedStory.current = story.id;
+          playDubUrl(res.url);
+        } else {
+          pollDub(story, dubLang, key);
+        }
+      })
+      .catch((e) => {
+        if (!dubAlive.current || currentStoryId.current !== story.id) return;
+        setDub({ storyId: story.id, lang: dubLang, status: "failed", error: e.code || e.message });
+      });
+  }
+
+  function openStop(i) {
+    stopDubPolling();
+    currentStoryId.current = null;
+    setDub(null);
+    setStoryIndex(0);
+    setCard(i);
+  }
+
+  function closeCard() {
+    stopDubPolling();
+    currentStoryId.current = null;
+    player.pause();
+    loadedStory.current = null;
+    setCard(null);
+    setDub(null);
+  }
+
+  function playStory(stopIdx, idx) {
+    const story = STORIES[stopIdx][idx];
+    setStoryIndex(idx);
+    currentStoryId.current = story.id;
+    if (lang === "mr") {
+      stopDubPolling();
+      setDub(null);
+      playMarathi(story);
+      return;
+    }
+    startDub(story, lang);
+  }
+
   function togglePlay() {
     if (card === null || card === "about") return;
     const story = STORIES[card][storyIndex];
+    if (lang !== "mr") {
+      if (!dub || dub.storyId !== story.id) {
+        currentStoryId.current = story.id;
+        startDub(story, lang);
+        return;
+      }
+      if (dub.status === "processing") return;
+      if (dub.status === "failed") {
+        // Dubbing failed or limit reached: fall back to the bundled Marathi audio
+        if (audioStatus?.playing) {
+          player.pause();
+          return;
+        }
+        if (loadedStory.current !== story.id) {
+          playMarathi(story);
+          return;
+        }
+        if (audioStatus?.didJustFinish || (audioStatus?.duration > 0 && audioStatus.currentTime >= audioStatus.duration - 0.2)) {
+          player.seekTo(0);
+        }
+        player.play();
+        return;
+      }
+      if (audioStatus?.playing) {
+        player.pause();
+        return;
+      }
+      if (loadedStory.current !== story.id) {
+        loadedStory.current = story.id;
+        playDubUrl(dub.url);
+        return;
+      }
+      if (audioStatus?.didJustFinish || (audioStatus?.duration > 0 && audioStatus.currentTime >= audioStatus.duration - 0.2)) {
+        player.seekTo(0);
+      }
+      player.play();
+      return;
+    }
     if (audioStatus?.playing) {
       player.pause();
       return;
     }
     if (loadedStory.current !== story.id) {
-      loadedStory.current = story.id;
-      player.replace(audioSource(story.audio));
-      player.play();
+      playMarathi(story);
       return;
     }
     if (audioStatus?.didJustFinish || (audioStatus?.duration > 0 && audioStatus.currentTime >= audioStatus.duration - 0.2)) {
@@ -201,27 +340,33 @@ export default function App() {
     player.play();
   }
 
+  function dubErrorText(code) {
+    if (code === "budget_exceeded") return T("stories.dubLimit");
+    if (code === "dubbing_not_configured") return T("stories.dubNotConfigured");
+    if (code === "timeout" || code === "not_configured") return T("stories.dubServerError");
+    return T("stories.dubFailed");
+  }
+
   // Save the setup result, then enter the app. The first finish sets the Wari start date.
   function finishSetup() {
     const sd = startDate || localDateString();
-    const data = { done: true, lang: mr ? "mr" : "en", pilgrimage: "pandharpur", startDate: sd };
+    const data = { done: true, lang, pilgrimage: "pandharpur", startDate: sd };
     setStartDate(sd);
     setSetup("done");
     AsyncStorage.setItem(SETUP_KEY, JSON.stringify(data)).catch(() => {});
   }
 
   // Remember the language when it is switched in the app (keep the start date)
-  function toggleLang() {
-    const next = !mr;
-    setMr(next);
-    const data = { done: true, lang: next ? "mr" : "en", pilgrimage: "pandharpur", startDate: startDate || localDateString() };
+  function changeLanguage(code) {
+    setLang(code);
+    setLangMenu(false);
+    const data = { done: true, lang: code, pilgrimage: "pandharpur", startDate: startDate || localDateString() };
     AsyncStorage.setItem(SETUP_KEY, JSON.stringify(data)).catch(() => {});
   }
 
-  const lang = mr ? 0 : 1;
   const days = daysSince(startDate, today);
-  const T = (m, e) => (mr ? m : e);
-  const N = (n) => (mr ? String(n).replace(/\d/g, (d) => "०१२३४५६७८९"[d]) : String(n));
+  const T = makeT(lang);
+  const N = (n) => localizeDigits(lang, n);
   // All steps ever counted move the walker along the road (today's steps are shown in the pill)
   const km = Math.min(END, START_KM + totalSteps * KM_PER_STEP + demoKm);
   const next = STOPS.findIndex((s) => s.km > km); // -1 when finished
@@ -260,7 +405,7 @@ export default function App() {
   }, [km]);
 
   if (setup === "loading") return <View style={styles.screen} />;
-  if (setup === "needed") return <SetupScreen mr={mr} setMr={setMr} onFinish={finishSetup} />;
+  if (setup === "needed") return <SetupScreen lang={lang} setLang={setLang} onFinish={finishSetup} />;
 
   function mapScreen() {
     return (
@@ -282,9 +427,9 @@ export default function App() {
                   <View style={[place(stop.x - 24, stop.y - 24, 48, 48), styles.circle, { borderRadius: 24 * s }, done && { backgroundColor: GREEN }]} />
                   <Image source={stop.art} resizeMode="contain" style={place(stop.x - size / 2, stop.y - (size === 76 ? 62 : 108), size, size)} />
                   <Pressable onPress={() => done && openStop(i)} style={[place(lx, ly, 118, 42), styles.label, done && styles.labelDone, i === next && styles.labelNext]}>
-                    <Text style={[styles.labelName, done && styles.white, { fontSize: 15 * s }]}>{stop.name[lang]}</Text>
+                    <Text style={[styles.labelName, done && styles.white, { fontSize: 15 * s }]}>{T(stop.key)}</Text>
                     <Text style={[done && styles.white, { fontSize: 9 * s }]}>
-                      {i === next ? `${N(Math.ceil(stop.km - km))} ${T("किमी बाकी", "km to go")}` : `${done ? "✓ " : ""}${N(stop.km)} ${T("किमी", "km")}`}
+                      {i === next ? `${N(Math.ceil(stop.km - km))} ${T("kmToGo")}` : `${done ? "✓ " : ""}${N(stop.km)} ${T("km")}`}
                     </Text>
                   </Pressable>
                 </View>
@@ -299,30 +444,32 @@ export default function App() {
         <View style={styles.top}>
           <Pressable onPress={() => setCard("about")}><Text style={styles.info}>ⓘ</Text></Pressable>
           <View style={{ alignItems: "center" }}>
-            <Text style={styles.topText}>{next < 0 ? T("वारी पूर्ण!", "Wari complete!") : `${T("पुढचे गाव", "Next village")}: ${STOPS[next].name[lang]}`}</Text>
-            <Text style={styles.topText}>{N(Math.floor(km))}/{N(END)} {T("किमी", "km")}</Text>
+            <Text style={styles.topText}>{next < 0 ? T("map.wariComplete") : T("map.nextVillage", { name: T(STOPS[next].key) })}</Text>
+            <Text style={styles.topText}>{N(Math.floor(km))}/{N(END)} {T("km")}</Text>
           </View>
-          <Text style={styles.topText}>🚩{N(days)}{"\n"}{T("दिवस", "days")}</Text>
+          <Text style={styles.topText}>🚩{N(days)}{"\n"}{T("days")}</Text>
         </View>
 
         <View style={styles.footer} pointerEvents="box-none">
           <View style={styles.pill}>
             {stepStatus === "counting" ? (
-              <Text style={styles.steps}>👣 {N(steps)} <Text style={styles.small}>{T("पावले आज", "steps today")}</Text></Text>
+              <Text style={styles.steps}>👣 {N(steps)} <Text style={styles.small}>{T("map.stepsToday")}</Text></Text>
             ) : stepStatus === "checking" ? (
-              <Text style={styles.stepNote}>{T("पावले मोजत आहे…", "Checking step counter…")}</Text>
+              <Text style={styles.stepNote}>{T("map.checkingSteps")}</Text>
             ) : stepStatus === "denied" ? (
               <Pressable onPress={() => (canAskAgain ? retrySteps() : Linking.openSettings())}>
                 <Text style={styles.stepNote}>
-                  {canAskAgain ? T("पावलांची परवानगी द्या", "Allow step counting") : T("सेटिंग्जमध्ये परवानगी द्या", "Allow steps in Settings")}
+                  {canAskAgain ? T("map.allowSteps") : T("map.allowStepsSettings")}
                 </Text>
               </Pressable>
             ) : (
-              <Text style={styles.stepNote}>{T("पावले मोजणे या फोनवर उपलब्ध नाही", "Step counter not available on this phone")}</Text>
+              <Text style={styles.stepNote}>{T("map.stepsUnavailable")}</Text>
             )}
           </View>
-          <Pressable style={styles.lang} onPress={toggleLang}><Text style={styles.greenText}>{T("EN", "म")}</Text></Pressable>
-          <Pressable style={styles.demo} onPress={() => next >= 0 && setWalking(true)}><Text>{T("डेमो: चालत राहा", "Demo: walk ahead")}</Text></Pressable>
+          <Pressable style={styles.lang} onPress={() => setLangMenu(true)}>
+            <Text style={styles.greenText}>{languageInfo(lang).native} ▾</Text>
+          </Pressable>
+          <Pressable style={styles.demo} onPress={() => next >= 0 && setWalking(true)}><Text>{T("map.demoWalk")}</Text></Pressable>
         </View>
       </View>
     );
@@ -331,14 +478,14 @@ export default function App() {
   function storyScreen() {
     return (
       <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.heading}>{T("गोष्टी आणि शिक्के", "Stories and stamps")}</Text>
+        <Text style={styles.heading}>{T("stories.heading")}</Text>
         {STOPS.map((stop, i) => {
           const open = stop.km <= km;
           const stamps = STORIES[i].filter((s) => heard.includes(s.id)).length;
           return (
             <Pressable key={stop.name[1]} disabled={!open} onPress={() => openStop(i)} style={[styles.row, !open && { opacity: 0.4 }]}>
               <Image source={stop.art} resizeMode="contain" style={{ width: 56, height: 56 }} />
-              <Text style={styles.rowName}>{stop.name[lang]}</Text>
+              <Text style={styles.rowName}>{T(stop.key)}</Text>
               <Text style={styles.stampCount}>{open ? `✓ ${N(stamps)}/${N(3)}` : "🔒"}</Text>
             </Pressable>
           );
@@ -347,7 +494,7 @@ export default function App() {
     );
   }
 
-  const tabs = [["🚶", "वारी", "Walk"], ["📖", "गोष्टी", "Stories"], ["👪", "दिंडी", "Dindi"]];
+  const tabs = [["🚶", "tab.walk"], ["📖", "tab.stories"], ["👪", "tab.dindi"]];
 
   return (
     <View style={styles.screen}>
@@ -357,14 +504,14 @@ export default function App() {
       ) : tab === 1 ? (
         storyScreen()
       ) : (
-        <DindiScreen mr={mr} km={km} endKm={END} joinCode={joinCode} onJoinHandled={() => setJoinCode(null)} />
+        <DindiScreen lang={lang} km={km} endKm={END} joinCode={joinCode} onJoinHandled={() => setJoinCode(null)} />
       )}
 
       <View style={styles.tabs}>
-        {tabs.map(([icon, m, e], i) => (
-          <Pressable key={e} style={[styles.tab, tab === i && { backgroundColor: GREEN }]} onPress={() => setTab(i)}>
+        {tabs.map(([icon, key], i) => (
+          <Pressable key={key} style={[styles.tab, tab === i && { backgroundColor: GREEN }]} onPress={() => setTab(i)}>
             <Text style={{ fontSize: 24 }}>{icon}</Text>
-            <Text style={tab === i && styles.white}>{T(m, e)}</Text>
+            <Text style={tab === i && styles.white}>{T(key)}</Text>
           </Pressable>
         ))}
       </View>
@@ -375,38 +522,114 @@ export default function App() {
           <View style={styles.sheet}>
             {card === "about" ? (
               <>
-                <Text style={styles.story}>Art: AI generated, Microsoft Fluent Emoji (MIT). Map: @svg-maps/india (CC BY 4.0).{"\n\n"}Story audio: Sarvam AI Bulbul TTS (Marathi, voice neha_mr_narration).</Text>
-                <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("बंद करा", "Close")}</Text></Pressable>
+                <Text style={styles.story}>
+                  {T("about.art")}{"\n\n"}{T("about.audio")}{"\n"}{T("about.translations")}
+                </Text>
+                <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("close")}</Text></Pressable>
               </>
             ) : card !== null && (
               <>
                 <Image source={STOPS[card].art} resizeMode="contain" style={{ width: 110, height: 110 }} />
-                <Text style={styles.heading}>{STOPS[card].name[lang]}</Text>
+                <Text style={styles.heading}>{T(STOPS[card].key)}</Text>
                 <ScrollView style={{ alignSelf: "stretch", flexShrink: 1 }} contentContainerStyle={{ gap: 10 }}>
                   {STORIES[card].map((s, i) => {
                     const active = i === storyIndex;
                     const playingThis = active && audioStatus?.playing;
                     return (
                       <Pressable key={s.id} onPress={() => playStory(card, i)} style={[styles.storyRow, active && styles.storyRowActive]}>
-                        <Text style={[styles.storyRowLabel, active && styles.white]}>{s.label[lang]}</Text>
+                        <Text style={[styles.storyRowLabel, active && styles.white]}>
+                          {STORY_LABELS[s.id]?.[lang] || (lang === "mr" ? s.label[0] : s.label[1])}
+                        </Text>
                         <Text style={[styles.storyRowIcon, active && styles.white]}>
                           {heard.includes(s.id) ? "✓ " : ""}{playingThis ? "⏸" : "▶"}
                         </Text>
                       </Pressable>
                     );
                   })}
-                  <Text style={styles.story}>{STORIES[card][storyIndex].text}</Text>
-                  {!mr && <Text style={styles.note}>Story text and audio are in Marathi.</Text>}
+                  {(() => {
+                    const story = STORIES[card][storyIndex];
+                    const dubForStory = dub && dub.storyId === story.id ? dub : null;
+                    const showDubText = lang !== "mr" && dubForStory?.status === "done" && dubForStory.text;
+                    return (
+                      <>
+                        <Text style={styles.story}>{showDubText ? dubForStory.text : story.text}</Text>
+                        {lang !== "mr" && dubForStory?.status === "processing" && (
+                          <Text style={styles.note}>
+                            🌐 {T("stories.dubbing")}{dubForStory.progress ? ` ${N(dubForStory.progress)}%` : ""}{"\n"}
+                            {T("stories.dubWait")}
+                          </Text>
+                        )}
+                        {lang !== "mr" && dubForStory?.status === "failed" && (
+                          <Text style={styles.note}>{dubErrorText(dubForStory.error)}</Text>
+                        )}
+                        {lang !== "mr" && dubForStory?.status === "done" && (
+                          <Text style={styles.note}>{T("stories.dubDone")}</Text>
+                        )}
+                        {lang !== "mr" && !dubForStory && (
+                          <Text style={styles.note}>{T("stories.dubHint")}</Text>
+                        )}
+                      </>
+                    );
+                  })()}
                 </ScrollView>
                 <View style={styles.audioBar}>
                   <View style={[styles.audioFill, { width: `${audioStatus?.duration ? Math.min(100, (audioStatus.currentTime / audioStatus.duration) * 100) : 0}%` }]} />
                 </View>
-                <Pressable style={styles.playBtn} onPress={togglePlay}>
-                  <Text style={styles.playText}>{audioStatus?.playing ? T("⏸ थांबा", "⏸ Pause") : T("▶ ऐका", "▶ Listen")}</Text>
-                </Pressable>
-                <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("बंद करा", "Close")}</Text></Pressable>
+                {(() => {
+                  const story = STORIES[card][storyIndex];
+                  const dubForStory = dub && dub.storyId === story.id ? dub : null;
+                  if (lang !== "mr" && dubForStory?.status === "processing") {
+                    return (
+                      <Pressable style={[styles.playBtn, { opacity: 0.6 }]} disabled>
+                        <Text style={styles.playText}>{T("stories.dubbing")}</Text>
+                      </Pressable>
+                    );
+                  }
+                  if (lang !== "mr" && dubForStory?.status === "failed") {
+                    return (
+                      <Pressable style={styles.playBtn} onPress={togglePlay}>
+                        <Text style={styles.playText}>
+                          {audioStatus?.playing ? `⏸ ${T("pause")}` : `▶ ${T("stories.listenMarathi")}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  }
+                  return (
+                    <Pressable style={styles.playBtn} onPress={togglePlay}>
+                      <Text style={styles.playText}>{audioStatus?.playing ? `⏸ ${T("pause")}` : `▶ ${T("listen")}`}</Text>
+                    </Pressable>
+                  );
+                })()}
+                <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("close")}</Text></Pressable>
               </>
             )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Language dropdown on the map screen: a vertical list above the language button */}
+      <Modal visible={langMenu} transparent animationType="fade" onRequestClose={() => setLangMenu(false)}>
+        <View style={styles.langModal}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setLangMenu(false)} />
+          <View style={[styles.langMenu, { maxHeight: height * 0.68 }]}>
+            <ScrollView contentContainerStyle={{ paddingVertical: 4 }}>
+              {LANGUAGES.map((l) => {
+                const selected = l.code === lang;
+                return (
+                  <Pressable
+                    key={l.code}
+                    style={[styles.langOption, selected && styles.langOptionSelected]}
+                    onPress={() => changeLanguage(l.code)}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.langNative}>{l.native}</Text>
+                      <Text style={styles.langEnglish}>{l.english}</Text>
+                    </View>
+                    {selected && <Text style={styles.langCheck}>✓</Text>}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -432,8 +655,15 @@ const styles = StyleSheet.create({
   steps: { fontSize: 36, fontWeight: "bold", color: INK },
   stepNote: { fontSize: 16, fontWeight: "bold", color: INK, paddingVertical: 8 },
   small: { fontSize: 16 },
-  lang: { alignSelf: "flex-end", backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 8 },
-  greenText: { color: GREEN, fontWeight: "bold" },
+  lang: { alignSelf: "flex-end", backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 },
+  greenText: { color: GREEN, fontWeight: "bold", fontSize: 16 },
+  langModal: { flex: 1, backgroundColor: "#0006" },
+  langMenu: { position: "absolute", right: 12, bottom: 140, width: 230, backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 16, padding: 4 },
+  langOption: { flexDirection: "row", alignItems: "center", paddingVertical: 5, paddingHorizontal: 12, borderRadius: 12 },
+  langOptionSelected: { backgroundColor: "#eaf3ee" },
+  langNative: { fontSize: 17, fontWeight: "bold", color: INK },
+  langEnglish: { fontSize: 12, color: "#4a5a50" },
+  langCheck: { fontSize: 18, fontWeight: "bold", color: GREEN, marginLeft: 8 },
   demo: { backgroundColor: "white", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
   tabs: { flexDirection: "row", borderTopWidth: 2, borderColor: GREEN, paddingBottom: 24 },
   tab: { flex: 1, alignItems: "center", paddingVertical: 8 },

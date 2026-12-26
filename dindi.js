@@ -109,6 +109,19 @@ export function parseJoinCode(url) {
   return match ? match[1].toUpperCase() : null;
 }
 
+// --- on-demand story dubbing (Sarvam Dubbing on the server) ---
+
+export function requestStoryDub(storyId, lang) {
+  return request("/api/stories/dub", {
+    method: "POST",
+    body: JSON.stringify({ storyId, lang }),
+  });
+}
+
+export function getStoryDub(storyId, lang) {
+  return request(`/api/stories/dub?storyId=${encodeURIComponent(storyId)}&lang=${encodeURIComponent(lang)}`);
+}
+
 // --- voice cheers ---
 
 export function getCheers(deviceId) {
