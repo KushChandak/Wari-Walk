@@ -4,7 +4,7 @@
 // Draws terrain, real snow cover, mountains, water, paths, objects, temple photo
 // badges, waypoints with distance labels, the walker, wind and time-of-day light.
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText, Image as SvgImage } from "react-native-svg";
 import { labelWidth, walkerPoint, waypointLabelRect } from "./mapGeometry";
 import { CAMERA_MARGIN, cameraForWalker, cameraInfo, clampCamera, rgbCss } from "./mapEnv";
@@ -20,6 +20,9 @@ const DHAMS = new Set(["yamunotri", "gangotri", "kedarnath", "badrinath", "pandh
 const hexToRgb = (hex) => { const h = hex.replace("#", ""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
 const mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
 const pts = (points) => points.map((p) => p.join(",")).join(" ");
+// react-native-svg on web turns onPress into onClick but also leaks responder props
+// that React DOM warns about; use onClick directly on web.
+const pressProps = (fn) => (Platform.OS === "web" ? { onClick: fn } : { onPress: fn });
 const pathD = (points) => points.map((p, i) => (i === 0 ? "M" : "L") + p[0] + " " + p[1]).join(" ");
 
 function snowCapPolygon(points, capFrac) {
@@ -411,7 +414,7 @@ const MapView = forwardRef(function MapView({ yatra, km, lang, settings, timeSta
             {drawn.map((o) => <Scenery key={o.id} o={o} env={env} snowDust={snowAt(sortY(o))} />)}
             {/* waypoint markers (under the walker so the avatar stands on the point) */}
             {labelData.map(({ wp, i, reached, isDham }) => (
-              <G key={wp.id} onPress={() => reached && onStopPress && onStopPress(i)}>
+              <G key={wp.id} {...pressProps(() => reached && onStopPress && onStopPress(i))}>
                 <Circle cx={wp.x} cy={wp.y} r={11} fill={reached ? "#1E5B43" : "#FFFFFF"} stroke={isDham ? "#E8871E" : "#1E5B43"} strokeWidth={3} />
                 {reached ? <Circle cx={wp.x} cy={wp.y} r={4} fill="#FFFFFF" /> : null}
               </G>
@@ -419,11 +422,17 @@ const MapView = forwardRef(function MapView({ yatra, km, lang, settings, timeSta
             {/* walker: feet anchored on the path, no walking animation */}
             <Ellipse cx={walker.x} cy={walker.y + 4} rx={26} ry={8} fill={`rgba(20,35,28,${time.shadowAlpha + 0.04})`} />
             <G transform={`translate(${walker.x}, ${walker.y})`}>
-              {gender === "male" ? <MaleAvatar x={-36} y={-170} width={72} height={176} /> : <SvgImage href={WALKER} x={-36} y={-170} width={72} height={176} preserveAspectRatio="xMidYMid meet" />}
+              {gender === "male" ? (
+                <G transform="translate(-36, -170)">
+                  <MaleAvatar width={72} height={176} />
+                </G>
+              ) : (
+                <SvgImage href={WALKER} x={-36} y={-170} width={72} height={176} preserveAspectRatio="xMidYMid meet" />
+              )}
             </G>
             {/* waypoint labels with distance from the walker */}
             {labelData.map(({ wp, i, text, width, rect, x1, reached }) => (
-              <G key={wp.id} onPress={() => reached && onStopPress && onStopPress(i)}>
+              <G key={wp.id} {...pressProps(() => reached && onStopPress && onStopPress(i))}>
                 <Rect x={x1} y={rect.y1} width={width} height={rect.y2 - rect.y1} rx={12} fill="rgba(255,255,255,0.93)" stroke={DHAMS.has(wp.id) ? "#E8B27A" : "#C9DCCF"} strokeWidth={1.5} />
                 <SvgText x={x1 + width / 2} y={wp.y + 6} fontSize={18} fontWeight="600" fill="#1B3A2C" textAnchor="middle">{text}</SvgText>
               </G>

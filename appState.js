@@ -44,7 +44,7 @@ export function sanitizeState(raw) {
   s.settings.autoRead = !!st.autoRead;
   const carry = raw.carry && typeof raw.carry === "object" ? raw.carry : {};
   s.carry = { steps: Math.floor(num(carry.steps, 0)), km: round2(num(carry.km, 0)) };
-  if (raw.active && typeof raw.active === "object" && PILGRIMAGES[raw.active.yatraId]) {
+  if (raw.active && typeof raw.active === "object" && PILGRIMAGE_IDS.includes(raw.active.yatraId) && PILGRIMAGES[raw.active.yatraId]) {
     const y = PILGRIMAGES[raw.active.yatraId];
     const steps = Math.floor(num(raw.active.steps, 0));
     const km = clamp(round2(num(raw.active.km, steps * y.kmPerStep)), 0, y.endKm);
@@ -53,7 +53,7 @@ export function sanitizeState(raw) {
   }
   if (Array.isArray(raw.history)) {
     for (const e of raw.history) {
-      if (!e || !PILGRIMAGES[e.yatraId]) continue;
+      if (!e || !PILGRIMAGE_IDS.includes(e.yatraId) || !PILGRIMAGES[e.yatraId]) continue;
       const y = PILGRIMAGES[e.yatraId];
       const steps = Math.floor(num(e.steps, 0));
       const km = clamp(round2(num(e.km, steps * y.kmPerStep)), 0, y.endKm);

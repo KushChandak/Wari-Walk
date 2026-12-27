@@ -123,6 +123,17 @@ As checked on 24 December:
 - A badge appears on the Dindi tab when the yatra completes; the Dindi screen shows a completion notice.
 - The map footer shows a **🏁 Yatra complete!** button after completion to reopen the recap.
 - Story sheet has an **All stories** button to jump back to the stories tab.
+
+## Illustrated map + simplified yatra flow (27 Dec)
+
+- The plain SVG map (`MapView.js`, `mapData*.js`, `mapYatras.js`) is **no longer used**; it stays in the repo unused. The map is now `IllustratedMap.js`: the old illustrated `assets/wari/map.jpg` (Pandharpur) and `assets/wari/kedarnath_map.jpg` (Kedarnath, snowy/hilly) with the stop art PNGs (`art_*.png`, `art_ked_*.png`), name + km labels, the walker (`walker.png` or `MaleAvatar` for male), auto-scroll follow, looping river wave frames (`river_frames.js`) and falling snow on Kedarnath. It takes `yatra` (from `PILGRIMAGES`), `km`, `lang`, `gender`, `reduceMotion`, `onStopPress`.
+- The **yatra list page and yatra details page are removed** from the flow (`YatraScreens.js` is still used only for `BackBar`). After registration the app auto-starts **Pandharpur Wari** and opens the map directly.
+- **Char Dham is hidden for now**: `PILGRIMAGE_IDS = ["pandharpur", "kedarnath"]` in `pilgrimages.js` (data stays in `PILGRIMAGES`; `appState.js` ignores saved active/history entries for hidden yatras).
+- Switching yatras: the small chip in the map top card (`yatra-switch-btn`, e.g. "पंढरपूर वारी ▾") opens a small modal with Pandharpur Wari / Kedarnath Yatra (`yatra-option-*`); switching ends the current yatra and starts the other from 0 (confirm modal `switch-modal`, new keys `yatras.switchTitle/switchText/switchConfirm` in `i18n_extra.js` en/mr/hi).
+- After **End yatra** (or reset) the walk tab shows a simple start card (`screen-start-yatra`, `start-yatra-pandharpur` / `start-yatra-kedarnath`) instead of the yatra list.
+- `MaleAvatar.js`: leg/arm keys fixed (`"leg"+side`, `"arm"+side`) to stop duplicate-key errors; `MapView.js` `pressProps` helper uses `onClick` on web to avoid react-native-svg responder warnings (kept for when the SVG map is re-enabled).
+- `expo-speech` and `react-native-svg` were in `package.json` but not installed — run `npm install` after pulling.
+
 ## Voice assistant — Sarvam Saaras + Prism + 105B + Bulbul
 
 - Map screen has a **सहाय्यक** pill button (mini orb + label) above the language button. It opens `AssistantScreen.js` (full-screen modal), a **voice-first screen**: big animated orb (`AssistantOrb.js`) in the centre, status + one caption (last question + last reply + replay, **no chat list**), trusted-person row, and **four quick buttons at the bottom** (पावले / पाय दुखतात / थकले / मदत = SOS; short labels `assistant.shortSteps/shortPain/shortTired/shortHelp`, full questions still sent). Tap the orb to record up to 25 s with `expo-audio` (same recorder as cheers). Orb states: idle (slow breathing), listening (fast pulse + ripples + stop badge), thinking (fast swirl), speaking (pulse while the reply audio plays). Orb is pure RN Animated — no images/gradients/native modules: layered soft blobs, counter-rotating mist, orbiting highlight, specular highlights, top rim crescent, bounce light, dark edge vignette and thin rim light.

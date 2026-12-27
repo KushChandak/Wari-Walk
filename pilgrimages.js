@@ -83,4 +83,5 @@ export const PILGRIMAGES = {
   },
 };
 
-export const PILGRIMAGE_IDS = ["pandharpur", "kedarnath", "char-dham"];
+// Char Dham is hidden for now (data stays in PILGRIMAGES so it can be re-enabled later).
+export const PILGRIMAGE_IDS = ["pandharpur", "kedarnath"];

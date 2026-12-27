@@ -14,7 +14,7 @@ export default function MaleAvatar({ width = 171, height = 420, phase = 0, walki
     const lift = walking ? Math.max(0, swing * side) * 5 : 0;
     const dx = walking ? swing * side * 5 : 0;
     return (
-      <G key={side} transform={`translate(${85 + side * 17 + dx}, 0)`}>
+      <G key={"leg" + side} transform={`translate(${85 + side * 17 + dx}, 0)`}>
         <Rect x={-9} y={348 - lift} width={18} height={46} rx={8} fill={SKIN} stroke={OUT} strokeWidth={3} />
         <Rect x={-16} y={390 - lift} width={32} height={13} rx={6} fill={BROWN} stroke={OUT} strokeWidth={3} />
         <Line x1={-10} y1={392 - lift} x2={4} y2={400 - lift} stroke="#5E3B1A" strokeWidth={2.5} />
@@ -25,7 +25,7 @@ export default function MaleAvatar({ width = 171, height = 420, phase = 0, walki
   const arm = (side) => {
     const deg = walking ? -swing * side * 4 : 0;
     return (
-      <G key={side} transform={`translate(${85 + side * 36}, 158) rotate(${deg})`}>
+      <G key={"arm" + side} transform={`translate(${85 + side * 36}, 158) rotate(${deg})`}>
         <Rect x={-11} y={-4} width={22} height={62} rx={10} fill={CREAM} stroke={OUT} strokeWidth={3} />
         <Rect x={-9} y={54} width={18} height={46} rx={8} fill={SKIN} stroke={OUT} strokeWidth={3} />
         <Ellipse cx={0} cy={108} rx={10} ry={12} fill={SKIN} stroke={OUT} strokeWidth={3} />

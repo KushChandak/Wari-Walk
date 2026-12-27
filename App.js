@@ -12,10 +12,9 @@ import AssistantScreen from "./AssistantScreen";
 import AssistantOrb from "./AssistantOrb";
 import { loadCheckin, loadTrusted, saveCheckin, saveTrusted } from "./assistant";
 import RegisterScreen from "./RegisterScreen";
-import { YatraListScreen, YatraDetailsScreen } from "./YatraScreens";
 import ProfileScreen from "./ProfileScreen";
 import SettingsScreen from "./SettingsScreen";
-import MapView from "./MapView";
+import IllustratedMap from "./IllustratedMap";
 import { createAppStore, loadAppState, totals, completedRuns, isLocked, bestKm, TEXT_SIZES } from "./appState";
 import { getStoryDub, parseJoinCode, requestStoryDub } from "./dindi";
 import { LANGUAGES, languageInfo, localizeDigits, makeT } from "./i18n";
@@ -55,6 +54,7 @@ export default function App() {
   const [storyIndex, setStoryIndex] = useState(0);
   const [heard, setHeard] = useState([]);
   const [langMenu, setLangMenu] = useState(false);
+  const [yatraMenu, setYatraMenu] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [recapVisible, setRecapVisible] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
@@ -115,7 +115,6 @@ export default function App() {
   const settings = app?.settings || {};
   const scale = TEXT_SIZES[settings.textSize] || 1;
   const yatra = activeId ? PILGRIMAGES[activeId] : null;
-  const mapYatra = activeId ? MAP_YATRAS[activeId] : null;
   const STOPS = yatra ? yatra.stops : [];
   const STORIES = yatra ? yatra.stories : [];
   const END = yatra ? yatra.endKm : 0;
@@ -406,15 +405,26 @@ export default function App() {
   }, [audioStatus?.didJustFinish]);
 
   // ---------- yatra actions ----------
-  function askStart(id) {
-    if (storeRef.current.getState().active) { showToast(X("yatras.alreadyActive")); return; }
+  function beginYatra(id, fromIdle) {
+    stopDubPolling(); stopSpeaking(); player.pause(); loadedStory.current = null; currentStoryId.current = null;
+    const res = storeRef.current.startYatra(id);
+    if (!res.ok) { showToast(X("yatras.alreadyActive")); return; }
+    lastSynced.current = 0;
+    if (fromIdle) resetSteps(); // only clear the idle step key; a yatra's own key is kept
+    setHeard([]); setTab(0); setCard(null); setRecapVisible(false); setJustCompleted(false); setDindiNotify(false); wasCompleted.current = false; prevYatra.current = null; prevKm.current = 0;
+    goHome();
+  }
+  function switchYatra(id) {
+    setYatraMenu(false);
+    const st = storeRef.current.getState();
+    if (st.active && st.active.yatraId === id) return;
+    if (!st.active) { beginYatra(id, true); return; }
     setConfirm({
-      testid: "start-modal", title: X("yatras.startConfirmTitle"), text: X("yatras.startConfirmText"), confirmLabel: X("yatras.startConfirm"), cancelLabel: X("yatras.cancel"),
+      testid: "switch-modal", title: X("yatras.switchTitle"), text: X("yatras.switchText"), confirmLabel: X("yatras.switchConfirm"), cancelLabel: X("yatras.cancel"),
       onConfirm: () => {
-        const res = storeRef.current.startYatra(id);
-        if (!res.ok) { showToast(X("yatras.alreadyActive")); return; }
-        lastSynced.current = 0; resetSteps(); setHeard([]); setTab(0); setCard(null); setRecapVisible(false); setJustCompleted(false); setDindiNotify(false); wasCompleted.current = false; prevYatra.current = null; prevKm.current = 0;
-        goHome();
+        stopDubPolling(); stopSpeaking(); player.pause(); loadedStory.current = null; currentStoryId.current = null;
+        storeRef.current.endYatra();
+        beginYatra(id, false);
       },
     });
   }
@@ -478,7 +488,7 @@ export default function App() {
 
   // ---------- render ----------
   if (!booted || !app) return <View style={styles.screen} />;
-  if (!app.registrationDone) return <RegisterScreen lang={lang} setLang={(code) => storeRef.current.setLang(code)} onDone={(p) => storeRef.current.completeRegistration(p)} />;
+  if (!app.registrationDone) return <RegisterScreen lang={lang} setLang={(code) => storeRef.current.setLang(code)} onDone={(p) => { storeRef.current.completeRegistration(p); if (!storeRef.current.getState().active) storeRef.current.startYatra("pandharpur"); }} />;
 
   const current = stack[stack.length - 1] || null;
   const screenName = current ? current.screen : "home";
@@ -516,14 +526,12 @@ export default function App() {
   function mapScreen() {
     return (
       <View style={{ flex: 1 }}>
-        <MapView
-          ref={mapRef}
-          yatra={mapYatra}
+        <IllustratedMap
+          yatra={yatra}
           km={km}
           lang={lang}
-          settings={settings}
-          timeState={timeState}
           gender={app.profile.gender}
+          reduceMotion={settings.reduceMotion}
           onStopPress={(i) => { if (STOPS[i] && STOPS[i].km <= km) openStop(i); }}
         />
         <View style={styles.topCard}>
@@ -534,6 +542,9 @@ export default function App() {
             </View>
             <Pressable testID="end-yatra-btn" style={styles.endBtn} onPress={askEnd}><Text style={styles.endText}>{X("home.endYatra")}</Text></Pressable>
           </View>
+          <Pressable testID="yatra-switch-btn" style={styles.yatraChip} onPress={() => setYatraMenu(true)}>
+            <Text style={styles.yatraChipText} numberOfLines={1}>{tr(lang, T, yatra.titleKey)} ▾</Text>
+          </Pressable>
         </View>
         <View style={styles.footer} pointerEvents="box-none">
           <View style={styles.pill}>
@@ -583,6 +594,28 @@ export default function App() {
     );
   }
 
+  // Shown on the walk tab only when no yatra is active (after ending or resetting)
+  function startCard() {
+    return (
+      <View style={styles.emptyWrap} testID="screen-start-yatra">
+        <Text style={styles.emptyTitle}>{X("home.chooseYatra")}</Text>
+        <Text style={styles.emptyText}>{X("home.noActiveText")}</Text>
+        {PILGRIMAGE_IDS.map((id) => {
+          const p = PILGRIMAGES[id];
+          return (
+            <Pressable key={id} testID={`start-yatra-${id}`} style={styles.startYatraBtn} onPress={() => switchYatra(id)}>
+              <Image source={p.setupImage} resizeMode="contain" style={styles.startYatraImg} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.startYatraTitle}>{tr(lang, T, p.titleKey)}</Text>
+                <Text style={styles.startYatraSub}>{tr(lang, T, p.subtitleKey)}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
+
   function storySheet() {
     const story = card !== null && card !== "about" ? STORIES[card]?.[storyIndex] : null;
     const isTts = !!(story && story.tts);
@@ -625,7 +658,7 @@ export default function App() {
             {card === "about" ? (
               <>
                 <Text style={styles.story}>{T("about.art")}{"\n\n"}{T("about.audio")}{"\n"}{T("about.translations")}{"\n"}{T("about.assistant")}</Text>
-                <Pressable style={styles.secondaryBtn} onPress={() => { setCard(null); go("yatras"); }}><Text style={styles.secondaryBtnText}>{T("about.changeYatra")}</Text></Pressable>
+                <Pressable style={styles.secondaryBtn} onPress={() => { setCard(null); setYatraMenu(true); }}><Text style={styles.secondaryBtnText}>{T("about.changeYatra")}</Text></Pressable>
                 <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("close")}</Text></Pressable>
               </>
             ) : card !== null && story ? (
@@ -670,9 +703,7 @@ export default function App() {
 
   // ---------- non-home screens ----------
   let overlay = null;
-  if (screenName === "yatras") overlay = <YatraListScreen app={app} T={T} lang={lang} onBack={goBack} onOpen={(id) => go("yatra", id)} />;
-  else if (screenName === "yatra") overlay = <YatraDetailsScreen app={app} T={T} lang={lang} yatraId={current.param} onBack={goBack} onStart={askStart} onContinue={() => { goHome(); setTab(0); }} />;
-  else if (screenName === "profile") overlay = <ProfileScreen app={app} T={T} lang={lang} member={current.param || null} todaySteps={todaySteps} todayKm={todayKm} onBack={goBack} onOpenSettings={() => go("settings")} />;
+  if (screenName === "profile") overlay = <ProfileScreen app={app} T={T} lang={lang} member={current.param || null} todaySteps={todaySteps} todayKm={todayKm} onBack={goBack} onOpenSettings={() => go("settings")} />;
   else if (screenName === "settings") overlay = <SettingsScreen app={app} T={T} lang={lang} onBack={goBack} onSetting={(k, v) => storeRef.current.setSetting(k, v)} onLang={(code) => storeRef.current.setLang(code)} onSaveProfile={(p) => { storeRef.current.updateProfile(p); showToast(X("profile.saved")); }} onReset={askReset} />;
 
   const tabs = [["🚶", yatra ? yatra.tabKey : "tab.walk"], ["📖", "tab.stories"], ["👪", "tab.dindi"]];
@@ -693,7 +724,7 @@ export default function App() {
   if (!active) {
     if (tab === 1) main = storiesEmpty();
     else if (tab === 2) main = dindi;
-    else main = <YatraListScreen app={app} T={T} lang={lang} onOpen={(id) => go("yatra", id)} />;
+    else main = startCard();
   } else if (tab === 0) main = mapScreen();
   else if (tab === 1) main = storyScreen();
   else main = dindi;
@@ -733,6 +764,31 @@ export default function App() {
                 );
               })}
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Yatra switcher (Pandharpur Wari / Kedarnath Yatra) */}
+      <Modal visible={yatraMenu} transparent animationType="fade" onRequestClose={() => setYatraMenu(false)}>
+        <View style={styles.langModal}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setYatraMenu(false)} />
+          <View style={styles.yatraMenuCard} testID="yatra-menu">
+            <Text style={styles.yatraMenuTitle}>{T("about.changeYatra")}</Text>
+            {PILGRIMAGE_IDS.map((id) => {
+              const p = PILGRIMAGES[id];
+              const selected = activeId === id;
+              return (
+                <Pressable key={id} testID={`yatra-option-${id}`} style={[styles.yatraOption, selected && styles.yatraOptionSelected]} onPress={() => switchYatra(id)}>
+                  <Image source={p.setupImage} resizeMode="contain" style={styles.yatraOptionImg} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.yatraOptionTitle}>{tr(lang, T, p.titleKey)}</Text>
+                    <Text style={styles.yatraOptionSub}>{tr(lang, T, p.subtitleKey)}</Text>
+                  </View>
+                  {selected ? <Text style={styles.langCheck}>✓</Text> : null}
+                </Pressable>
+              );
+            })}
+            <Pressable testID="yatra-menu-close" style={styles.yatraMenuClose} onPress={() => setYatraMenu(false)}><Text style={styles.yatraMenuCloseText}>{T("close")}</Text></Pressable>
           </View>
         </View>
       </Modal>
@@ -905,4 +961,19 @@ const styles = StyleSheet.create({
   confirmCancelText: { color: GREEN, fontSize: 17, fontWeight: "bold" },
   toast: { position: "absolute", bottom: 90, left: 24, right: 24, alignItems: "center" },
   toastText: { backgroundColor: "#164534", color: "#fff", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, overflow: "hidden", fontSize: 15, textAlign: "center" },
+  yatraChip: { alignSelf: "flex-start", backgroundColor: "#EAF3EE", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
+  yatraChipText: { color: GREEN, fontWeight: "bold", fontSize: 13 },
+  startYatraBtn: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#fff", borderWidth: 2, borderColor: GREEN, borderRadius: 18, padding: 12 },
+  startYatraImg: { width: 56, height: 56 },
+  startYatraTitle: { fontSize: 19, fontWeight: "bold", color: "#164534" },
+  startYatraSub: { fontSize: 14, color: "#5B6B62" },
+  yatraMenuCard: { backgroundColor: "#fff", borderRadius: 22, borderWidth: 2, borderColor: GREEN, padding: 14, gap: 10 },
+  yatraMenuTitle: { fontSize: 20, fontWeight: "bold", color: "#164534", textAlign: "center" },
+  yatraOption: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, padding: 8, borderWidth: 2, borderColor: "#E4ECE7" },
+  yatraOptionSelected: { backgroundColor: "#EAF3EE", borderColor: GREEN },
+  yatraOptionImg: { width: 48, height: 48 },
+  yatraOptionTitle: { fontSize: 18, fontWeight: "bold", color: INK },
+  yatraOptionSub: { fontSize: 13, color: "#5B6B62" },
+  yatraMenuClose: { alignItems: "center", paddingVertical: 10 },
+  yatraMenuCloseText: { color: GREEN, fontWeight: "bold", fontSize: 17 },
 });
