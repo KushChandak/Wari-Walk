@@ -1,0 +1,170 @@
+{
+ "01_alandi/1_chaar_bhavande": {
+  "seconds": 382.6,
+  "minutes": 6.38
+ },
+ "01_alandi/2_dnyaneshwari_ani_bhint": {
+  "seconds": 370.5,
+  "minutes": 6.18
+ },
+ "01_alandi/3_samadhi_ani_palkhi": {
+  "seconds": 334.8,
+  "minutes": 5.58
+ },
+ "02_pune/1_jaga": {
+  "seconds": 37.0,
+  "minutes": 0.62
+ },
+ "02_pune/2_sant": {
+  "seconds": 34.6,
+  "minutes": 0.58
+ },
+ "02_pune/3_vari": {
+  "seconds": 32.6,
+  "minutes": 0.54
+ },
+ "03_saswad/1_jaga": {
+  "seconds": 36.0,
+  "minutes": 0.6
+ },
+ "03_saswad/2_sant": {
+  "seconds": 32.9,
+  "minutes": 0.55
+ },
+ "03_saswad/3_vari": {
+  "seconds": 34.2,
+  "minutes": 0.57
+ },
+ "04_jejuri/1_jaga": {
+  "seconds": 37.0,
+  "minutes": 0.62
+ },
+ "04_jejuri/2_jaga": {
+  "seconds": 34.3,
+  "minutes": 0.57
+ },
+ "04_jejuri/3_sant": {
+  "seconds": 32.3,
+  "minutes": 0.54
+ },
+ "05_lonand/1_jaga": {
+  "seconds": 35.2,
+  "minutes": 0.59
+ },
+ "05_lonand/2_sant": {
+  "seconds": 33.2,
+  "minutes": 0.55
+ },
+ "05_lonand/3_vari": {
+  "seconds": 29.2,
+  "minutes": 0.49
+ },
+ "06_taradgaon/1_jaga": {
+  "seconds": 32.4,
+  "minutes": 0.54
+ },
+ "06_taradgaon/2_sant": {
+  "seconds": 33.4,
+  "minutes": 0.56
+ },
+ "06_taradgaon/3_vari": {
+  "seconds": 29.9,
+  "minutes": 0.5
+ },
+ "07_phaltan/1_jaga": {
+  "seconds": 31.3,
+  "minutes": 0.52
+ },
+ "07_phaltan/2_sant": {
+  "seconds": 32.5,
+  "minutes": 0.54
+ },
+ "07_phaltan/3_vari": {
+  "seconds": 26.5,
+  "minutes": 0.44
+ },
+ "08_barad/1_sant": {
+  "seconds": 32.4,
+  "minutes": 0.54
+ },
+ "08_barad/2_sant": {
+  "seconds": 32.0,
+  "minutes": 0.53
+ },
+ "08_barad/3_vari": {
+  "seconds": 30.6,
+  "minutes": 0.51
+ },
+ "09_natepute/1_jaga": {
+  "seconds": 28.7,
+  "minutes": 0.48
+ },
+ "09_natepute/2_sant": {
+  "seconds": 33.6,
+  "minutes": 0.56
+ },
+ "09_natepute/3_vari": {
+  "seconds": 25.9,
+  "minutes": 0.43
+ },
+ "10_malshiras/1_jaga": {
+  "seconds": 32.9,
+  "minutes": 0.55
+ },
+ "10_malshiras/2_sant": {
+  "seconds": 28.9,
+  "minutes": 0.48
+ },
+ "10_malshiras/3_vari": {
+  "seconds": 25.7,
+  "minutes": 0.43
+ },
+ "11_velapur/1_jaga": {
+  "seconds": 29.0,
+  "minutes": 0.48
+ },
+ "11_velapur/2_sant": {
+  "seconds": 31.1,
+  "minutes": 0.52
+ },
+ "11_velapur/3_vari": {
+  "seconds": 29.0,
+  "minutes": 0.48
+ },
+ "12_bhandishegaon/1_jaga": {
+  "seconds": 27.4,
+  "minutes": 0.46
+ },
+ "12_bhandishegaon/2_sant": {
+  "seconds": 27.7,
+  "minutes": 0.46
+ },
+ "12_bhandishegaon/3_sant": {
+  "seconds": 30.1,
+  "minutes": 0.5
+ },
+ "13_wakhari/1_jaga": {
+  "seconds": 31.0,
+  "minutes": 0.52
+ },
+ "13_wakhari/2_sant": {
+  "seconds": 29.7,
+  "minutes": 0.5
+ },
+ "13_wakhari/3_vari": {
+  "seconds": 27.4,
+  "minutes": 0.46
+ },
+ "14_pandharpur/1_jaga": {
+  "seconds": 31.6,
+  "minutes": 0.53
+ },
+ "14_pandharpur/2_jaga": {
+  "seconds": 33.9,
+  "minutes": 0.56
+ },
+ "14_pandharpur/3_vari": {
+  "seconds": 26.7,
+  "minutes": 0.44
+ }
+}
