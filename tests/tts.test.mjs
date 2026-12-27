@@ -33,7 +33,7 @@ try {
   await register(page, { name: "K", gender: "female", lang: "en" });
   await page.evaluate(() => window.__wari.startYatra("char-dham"));
   await page.waitForSelector('[data-testid="map-svg"]');
-  await page.click('[data-testid="open-stories"]');
+  await page.click('[data-testid="tab-1"]');
   await page.waitForSelector('[data-testid="story-stop-0"]');
   await page.click('[data-testid="story-stop-0"]');
   await page.waitForSelector('[data-testid="tts-play"]');

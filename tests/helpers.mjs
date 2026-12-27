@@ -68,7 +68,7 @@ export async function register(page, { name = "Kush", gender = "female", lang = 
   if (gender === "male") await page.click('[data-testid="gender-male"]');
   await page.fill('[data-testid="name-input"]', name);
   await page.click('[data-testid="register-continue"]');
-  await page.waitForSelector('[data-testid="screen-home"]');
+  await page.waitForSelector('[data-testid="screen-yatras"]');
 }
 
 export function report(name, ok, detail = "") {

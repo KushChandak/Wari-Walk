@@ -35,7 +35,7 @@ export function YatraListScreen({ app, T, lang, onBack, onOpen }) {
   return (
     <View style={styles.screen} testID="screen-yatras">
       <StatusBar barStyle="dark-content" />
-      <BackBar title={X("yatras.title")} onBack={onBack} T={T} />
+      {onBack ? <BackBar title={X("yatras.title")} onBack={onBack} T={T} /> : <View style={styles.embeddedTop}><Text style={styles.embeddedTitle}>{X("yatras.title")}</Text></View>}
       <ScrollView contentContainerStyle={styles.content}>
         {PILGRIMAGE_IDS.map((id) => {
           const p = PILGRIMAGES[id];
@@ -55,10 +55,7 @@ export function YatraListScreen({ app, T, lang, onBack, onOpen }) {
               <Text style={styles.muted}>{tr(lang, T, p.subtitleKey)}</Text>
               {locked ? <Text testID={`lock-text-${id}`} style={styles.lockText}>🔒 {X("yatras.lockedText")}</Text> : null}
               {last && last.status === "ended-early" && !active ? <Text style={styles.muted}>{X("yatras.endedEarly")}</Text> : null}
-              <View style={styles.rowBetween}>
-                <Text style={styles.muted}>{localizeDigits(lang, Math.round(p.endKm))} {T("km")} · {localizeDigits(lang, p.stops.length)} {X("yatras.stops")}</Text>
-                <Text style={[styles.badge, { backgroundColor: "#E8F1EC", color: GREEN }]}>{X("yatras.details")} ›</Text>
-              </View>
+              <Text style={styles.muted}>{localizeDigits(lang, Math.round(p.endKm))} {T("km")} · {localizeDigits(lang, p.stops.length)} {X("yatras.stops")}</Text>
             </Pressable>
           );
         })}
@@ -67,7 +64,7 @@ export function YatraListScreen({ app, T, lang, onBack, onOpen }) {
   );
 }
 
-export function YatraDetailsScreen({ app, T, lang, yatraId, onBack, onStart, onContinue, onStories }) {
+export function YatraDetailsScreen({ app, T, lang, yatraId, onBack, onStart, onContinue }) {
   const X = (k) => tExtra(lang, k);
   const p = PILGRIMAGES[yatraId] || PILGRIMAGES.pandharpur;
   const active = app.active && app.active.yatraId === p.id;
@@ -85,22 +82,6 @@ export function YatraDetailsScreen({ app, T, lang, yatraId, onBack, onStart, onC
             <View style={styles.stat}><Text style={styles.statNum}>{localizeDigits(lang, p.endKm)} {T("km")}</Text><Text style={styles.statLbl}>{X("yatras.appDistance")}</Text></View>
           </View>
         </View>
-        {p.hasSeasons ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>{X("yatras.seasonNote")}</Text>
-            <Text style={styles.muted}>{X("settings.seasonWinterNote")}</Text>
-            <Text style={styles.about}>{X("yatras.winterNote")}</Text>
-          </View>
-        ) : null}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{X("yatras.route")}</Text>
-          {p.stops.map((s, i) => (
-            <View key={s.key} style={styles.routeRow}>
-              <Text style={styles.routeKm}>{localizeDigits(lang, s.km)}</Text>
-              <Text style={styles.routeName}>{stopName(s, lang)}</Text>
-            </View>
-          ))}
-        </View>
         <View style={styles.card}>
           {active ? (
             <Pressable testID="continue-yatra-btn" style={styles.primaryBtn} onPress={onContinue}><Text style={styles.primaryText}>{X("yatras.continue")}</Text></Pressable>
@@ -112,7 +93,6 @@ export function YatraDetailsScreen({ app, T, lang, yatraId, onBack, onStart, onC
           ) : (
             <Pressable testID="start-yatra-btn" style={styles.primaryBtn} onPress={() => onStart(p.id)}><Text style={styles.primaryText}>{X("yatras.start")}</Text></Pressable>
           )}
-          <Pressable testID="details-stories-btn" style={styles.secondaryBtn} onPress={() => onStories(p.id)}><Text style={styles.secondaryText}>{X("yatras.storiesBtn")}</Text></Pressable>
         </View>
       </ScrollView>
     </View>
@@ -121,7 +101,9 @@ export function YatraDetailsScreen({ app, T, lang, yatraId, onBack, onStart, onC
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#F7F8F5" },
-  topbar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: (StatusBar.currentHeight || 24) + 8, paddingBottom: 10, backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: LINE },
+  topbar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: LINE },
+  embeddedTop: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: LINE },
+  embeddedTitle: { fontSize: 24, fontWeight: "bold", color: "#164534" },
   backBtn: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 22, borderWidth: 2, borderColor: GREEN, backgroundColor: "#fff", justifyContent: "center" },
   backText: { color: GREEN, fontWeight: "bold", fontSize: 16 },
   topTitle: { flex: 1, fontSize: 19, fontWeight: "bold", color: "#164534", textAlign: "center", marginRight: 8 },

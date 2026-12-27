@@ -6,10 +6,9 @@ import { isLanguage } from "./i18n";
 
 export const APP_KEY = "wari-walk/app";
 export const TEXT_SIZES = { small: 0.9, normal: 1, large: 1.15, xl: 1.3 };
-export const SEASONS = ["summer", "monsoon", "autumn", "winter"];
 export const DEFAULT_SETTINGS = {
-  masterVolume: 80, voiceVolume: 80, sfxVolume: 70, followTime: true, followSeason: true,
-  manualSeason: "summer", reduceMotion: false, wind: true, textSize: "normal", autoRead: false,
+  masterVolume: 80, voiceVolume: 80, sfxVolume: 70, followTime: true,
+  reduceMotion: false, wind: true, textSize: "normal", autoRead: false,
 };
 
 export function freshState() {
@@ -39,8 +38,6 @@ export function sanitizeState(raw) {
   s.settings.voiceVolume = clamp(num(st.voiceVolume, d.voiceVolume), 0, 100);
   s.settings.sfxVolume = clamp(num(st.sfxVolume, d.sfxVolume), 0, 100);
   s.settings.followTime = st.followTime === undefined ? d.followTime : !!st.followTime;
-  s.settings.followSeason = st.followSeason === undefined ? d.followSeason : !!st.followSeason;
-  s.settings.manualSeason = SEASONS.includes(st.manualSeason) ? st.manualSeason : d.manualSeason;
   s.settings.reduceMotion = !!st.reduceMotion;
   s.settings.wind = st.wind === undefined ? d.wind : !!st.wind;
   s.settings.textSize = TEXT_SIZES[st.textSize] ? st.textSize : d.textSize;

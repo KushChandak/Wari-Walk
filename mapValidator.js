@@ -76,6 +76,7 @@ export function validateMap(map, waypoints) {
     else if (o.type === "rock") { waterClear = o.r; pathClear = o.r; }
     else if (o.type === "hut") { waterClear = Math.max(o.w, o.h) / 2; pathClear = Math.max(o.w, o.h) / 2; }
     else if (o.type === "temple") { waterClear = Math.min(o.w, o.h) * 0.6; pathClear = 20; }
+    else if (o.type === "shrine") { waterClear = (o.r || 32) + 6; pathClear = (o.r || 32) + 8; }
     const dwe = distToWaterEdge(map, c);
     if (dwe < waterClear) add("object-in-water", o.id, `${o.type} ${o.id} at (${o.x}, ${o.y}) is in or touching water (clearance ${dwe.toFixed(1)} < ${waterClear.toFixed(1)})`, [o.x, o.y]);
     if (!soft) {

@@ -117,6 +117,10 @@ export function objectRect(obj) {
     }
     case "temple": case "hut":
       return { x1: obj.x - obj.w / 2, y1: obj.y - obj.h / 2, x2: obj.x + obj.w / 2, y2: obj.y + obj.h / 2 };
+    case "shrine": {
+      const r = (obj.r || 32) + 4;
+      return { x1: obj.x - r, y1: obj.y - r, x2: obj.x + r, y2: obj.y + r };
+    }
     default: {
       const r = obj.r || 12;
       return { x1: obj.x - r, y1: obj.y - r, x2: obj.x + r, y2: obj.y + r };
@@ -130,11 +134,12 @@ export function isSoftObject(obj) { return obj.type === "grass" || obj.type === 
 export function labelWidth(wp) {
   const names = wp.name ? Object.values(wp.name) : [wp.id];
   const longest = Math.max(...names.map((n) => String(n).length), String(wp.id).length);
-  return Math.max(64, 14 + longest * 8.5);
+  // reserve room for the " · 999 km" distance suffix so boxes do not jump as km changes
+  return Math.max(64, 14 + (longest + 9) * 8.5);
 }
 export function waypointLabelRect(wp) {
   const width = labelWidth(wp), h = 34;
-  const x = wp.labelSide === "left" ? wp.x - 22 - width : wp.x + 22;
+  const x = wp.labelSide === "left" ? wp.x - 40 - width : wp.x + 40;
   return { x1: x, y1: wp.y - h / 2, x2: x + width, y2: wp.y + h / 2 };
 }
 export function waypointMarkerRect(wp) { return { x1: wp.x - 14, y1: wp.y - 14, x2: wp.x + 14, y2: wp.y + 14 }; }

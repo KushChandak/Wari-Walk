@@ -17,7 +17,8 @@ import { createAppStore, loadAppState, totals, completedRuns, isLocked, bestKm, 
 import { getStoryDub, parseJoinCode, requestStoryDub } from "./dindi";
 import { LANGUAGES, languageInfo, localizeDigits, makeT } from "./i18n";
 import { tExtra, tr, stopName } from "./i18n_extra";
-import { getTimeState, getSeasonState, getTimeStateAt, phaseAtHour, seasonForDate, SEASON_PARAMS } from "./mapEnv";
+import { getTimeState, getTimeStateAt, phaseAtHour } from "./mapEnv";
+import { walkerPoint } from "./mapGeometry";
 import { playChime, getChimeCount } from "./chime";
 import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, getTtsDebug } from "./tts";
 import { chapterTitle, chapterText } from "./charDhamStories";
@@ -110,9 +111,10 @@ export default function App() {
   const heardKey = activeId === "pandharpur" ? HEARD_KEY : activeId ? `wari-walk/heard/${activeId}` : "wari-walk/heard/idle";
   const heardKeyRef = useRef(heardKey);
   heardKeyRef.current = heardKey;
-  const { steps, totalSteps, status: stepStatus, canAskAgain, retry: retrySteps, reset: resetSteps } = useDailySteps(booted && !!activeId, stepsKey);
+  const { steps, totalSteps, status: stepStatus, canAskAgain, retry: retrySteps, reset: resetSteps } = useDailySteps(booted && !!app?.registrationDone, stepsKey);
+  const todaySteps = steps || (active ? active.steps : 0);
+  const todayKm = todaySteps * (active ? KM_PER_STEP : 0.0007);
   const timeState = getTimeState(new Date(now), settings.followTime);
-  const seasonState = mapYatra ? getSeasonState(new Date(now), settings, mapYatra) : { active: false };
 
   // ---------- effects ----------
   useEffect(() => {
@@ -393,9 +395,8 @@ export default function App() {
       getChimeCount,
       getTimeState: () => getTimeState(new Date(), storeRef.current.getState().settings.followTime),
       getTimeStateAt: (d) => getTimeStateAt(d),
-      getSeasonState: (id = "char-dham") => getSeasonState(new Date(), storeRef.current.getState().settings, MAP_YATRAS[id]),
-      getSeasonAt: (d, id = "char-dham") => getSeasonState(d, storeRef.current.getState().settings, MAP_YATRAS[id]),
-      phaseAtHour, seasonForDate, SEASON_PARAMS,
+      phaseAtHour,
+      getWalker: (id, km) => walkerPoint(MAP_YATRAS[id], km),
       tts: { getDebug: getTtsDebug },
       map: {
         setCamera: (y) => mapRef.current && mapRef.current.setCamera(y),
@@ -448,7 +449,6 @@ export default function App() {
   }
 
   function mapScreen() {
-    const season = seasonState;
     return (
       <View style={{ flex: 1 }}>
         <MapView
@@ -458,31 +458,15 @@ export default function App() {
           lang={lang}
           settings={settings}
           timeState={timeState}
-          seasonState={seasonState}
           gender={app.profile.gender}
           onStopPress={(i) => { if (STOPS[i] && STOPS[i].km <= km) openStop(i); }}
         />
         <View style={styles.topCard}>
           <View style={styles.topRow}>
-            <Pressable testID="open-about" onPress={() => setCard("about")}><Text style={styles.info}>ⓘ</Text></Pressable>
-            <View style={{ flex: 1, alignItems: "center" }}>
-              <Text style={[styles.topTitle, { fontSize: 17 * scale }]} numberOfLines={1}>{tr(lang, T, yatra.titleKey)}</Text>
-              <Text style={[styles.topSub, { fontSize: 13 * scale }]} numberOfLines={1}>{next < 0 ? T(yatra.completeKey) : T(yatra.nextKey, { name: stopName(STOPS[next], lang) })} · {N(Math.floor(km))}/{N(END)} {T("km")}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.topTitle, { fontSize: 17 * scale }]} numberOfLines={1}>{N(Math.floor(km))} / {N(END)} {T("km")}</Text>
+              <Text style={[styles.topSub, { fontSize: 13 * scale }]} numberOfLines={1}>{next < 0 ? T(yatra.completeKey) : T(yatra.nextKey, { name: stopName(STOPS[next], lang) })}</Text>
             </View>
-            <Pressable testID="you-box" onPress={() => go("profile")} style={styles.youBox}><Text style={styles.youText} numberOfLines={1}>{app.profile.name || X("home.you")}</Text></Pressable>
-            <Pressable testID="open-settings" onPress={() => go("settings")} style={styles.iconBtn}><Text style={styles.iconText}>⚙</Text></Pressable>
-          </View>
-          {season.active ? <Text testID="season-badge" style={styles.seasonBadge}>{X("home.seasonNow")}: {X("settings.season." + season.season)}</Text> : null}
-          {active.reachedEnd ? (
-            <View testID="complete-banner" style={styles.completeBanner}>
-              <Text style={styles.completeTitle}>{X("home.completed")}</Text>
-              <Text style={styles.completeText}>{X("home.completedText")}</Text>
-            </View>
-          ) : null}
-          <View style={styles.topRow}>
-            <Pressable testID="walk-btn" style={styles.walkBtn} onPress={() => storeRef.current.addSteps(100)}><Text style={styles.walkText}>👣 +100</Text></Pressable>
-            <Pressable testID="open-stories" style={styles.smallBtn} onPress={() => setTab(1)}><Text style={styles.smallBtnText}>{X("home.stories")}</Text></Pressable>
-            <Pressable testID="open-yatras" style={styles.smallBtn} onPress={() => go("yatras")}><Text style={styles.smallBtnText}>{X("yatras.title")}</Text></Pressable>
             <Pressable testID="end-yatra-btn" style={styles.endBtn} onPress={askEnd}><Text style={styles.endText}>{X("home.endYatra")}</Text></Pressable>
           </View>
         </View>
@@ -520,23 +504,12 @@ export default function App() {
     );
   }
 
-  function welcomeScreen() {
+  function storiesEmpty() {
     return (
-      <View style={{ flex: 1 }} testID="screen-home">
-        <View style={styles.welcomeBar}>
-          <Text style={styles.brand}>Wari Walk</Text>
-          <View style={{ flex: 1 }} />
-          <Pressable testID="you-box" onPress={() => go("profile")} style={styles.youBox}><Text style={styles.youText} numberOfLines={1}>{app.profile.name || X("home.you")}</Text></Pressable>
-          <Pressable testID="open-settings" onPress={() => go("settings")} style={styles.iconBtn}><Text style={styles.iconText}>⚙</Text></Pressable>
-        </View>
-        <View style={styles.welcomeBody}>
-          <View style={styles.welcomeCard}>
-            <Text style={styles.welcomeTitle}>{X("home.noActive")}</Text>
-            <Text style={styles.welcomeText}>{X("home.noActiveText")}</Text>
-            <Pressable testID="choose-yatra-btn" style={styles.primaryBtn} onPress={() => go("yatras")}><Text style={styles.primaryBtnText}>{X("home.chooseYatra")}</Text></Pressable>
-            <Pressable testID="welcome-profile" style={styles.secondaryBtn} onPress={() => go("profile")}><Text style={styles.secondaryBtnText}>{X("profile.title")}</Text></Pressable>
-          </View>
-        </View>
+      <View style={styles.emptyWrap} testID="screen-stories-empty">
+        <Text style={styles.emptyTitle}>{X("home.noActive")}</Text>
+        <Text style={styles.emptyText}>{X("home.noActiveText")}</Text>
+        <Pressable testID="go-yatras-btn" style={styles.primaryBtn} onPress={() => setTab(0)}><Text style={styles.primaryBtnText}>{X("home.chooseYatra")}</Text></Pressable>
       </View>
     );
   }
@@ -629,29 +602,49 @@ export default function App() {
   // ---------- non-home screens ----------
   let overlay = null;
   if (screenName === "yatras") overlay = <YatraListScreen app={app} T={T} lang={lang} onBack={goBack} onOpen={(id) => go("yatra", id)} />;
-  else if (screenName === "yatra") overlay = <YatraDetailsScreen app={app} T={T} lang={lang} yatraId={current.param} onBack={goBack} onStart={askStart} onContinue={() => { goHome(); setTab(0); }} onStories={() => { goHome(); setTab(1); }} />;
-  else if (screenName === "profile") overlay = <ProfileScreen app={app} T={T} lang={lang} onBack={goBack} onSaveProfile={(p) => { storeRef.current.updateProfile(p); showToast(X("profile.saved")); }} />;
+  else if (screenName === "yatra") overlay = <YatraDetailsScreen app={app} T={T} lang={lang} yatraId={current.param} onBack={goBack} onStart={askStart} onContinue={() => { goHome(); setTab(0); }} />;
+  else if (screenName === "profile") overlay = <ProfileScreen app={app} T={T} lang={lang} member={current.param || null} todaySteps={todaySteps} todayKm={todayKm} onBack={goBack} onOpenSettings={() => go("settings")} />;
   else if (screenName === "settings") overlay = <SettingsScreen app={app} T={T} lang={lang} onBack={goBack} onSetting={(k, v) => storeRef.current.setSetting(k, v)} onLang={(code) => storeRef.current.setLang(code)} onSaveProfile={(p) => { storeRef.current.updateProfile(p); showToast(X("profile.saved")); }} onReset={askReset} />;
 
   const tabs = [["🚶", yatra ? yatra.tabKey : "tab.walk"], ["📖", "tab.stories"], ["👪", "tab.dindi"]];
+  const dindi = (
+    <DindiScreen
+      lang={lang}
+      km={km}
+      endKm={END || 1}
+      joinCode={joinCode}
+      onJoinHandled={() => setJoinCode(null)}
+      completed={completed}
+      profileName={app.profile.name}
+      onOpenProfile={() => go("profile")}
+      onOpenMember={(m) => go("profile", m)}
+    />
+  );
+  let main = null;
+  if (!active) {
+    if (tab === 1) main = storiesEmpty();
+    else if (tab === 2) main = dindi;
+    else main = <YatraListScreen app={app} T={T} lang={lang} onOpen={(id) => go("yatra", id)} />;
+  } else if (tab === 0) main = mapScreen();
+  else if (tab === 1) main = storyScreen();
+  else main = dindi;
 
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
-      {overlay || (!active ? welcomeScreen() : tab === 0 ? mapScreen() : tab === 1 ? storyScreen() : (
-        <DindiScreen lang={lang} km={km} endKm={END} joinCode={joinCode} onJoinHandled={() => setJoinCode(null)} completed={completed} />
-      ))}
-      {!overlay && active ? (
-        <View style={styles.tabs}>
-          {tabs.map(([icon, key], i) => (
-            <Pressable key={key} testID={`tab-${i}`} style={[styles.tab, tab === i && { backgroundColor: GREEN }]} onPress={() => setTab(i)}>
-              <Text style={{ fontSize: 24 }}>{icon}</Text>
-              <Text style={[tab === i && styles.white, { fontSize: 14 * scale }]}>{T(key)}</Text>
-              {i === 2 && dindiNotify ? <View style={styles.tabBadge} /> : null}
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      <View style={styles.todayBar}>
+        <Text testID="today-steps-box" style={styles.todayText}>👣 {N(todaySteps)} {T("map.stepsToday")}</Text>
+      </View>
+      {overlay || main}
+      <View style={styles.tabs}>
+        {tabs.map(([icon, key], i) => (
+          <Pressable key={key} testID={`tab-${i}`} style={[styles.tab, !overlay && tab === i && { backgroundColor: GREEN }]} onPress={() => { goHome(); setTab(i); }}>
+            <Text style={{ fontSize: 24 }}>{icon}</Text>
+            <Text style={[!overlay && tab === i && styles.white, { fontSize: 14 * scale }]}>{T(key)}</Text>
+            {i === 2 && dindiNotify ? <View style={styles.tabBadge} /> : null}
+          </Pressable>
+        ))}
+      </View>
 
       {storySheet()}
 
@@ -705,7 +698,9 @@ export default function App() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "white" },
   white: { color: "white" },
-  topCard: { position: "absolute", top: (StatusBar.currentHeight || 30) + 6, left: 10, right: 10, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 2, borderColor: GREEN, borderRadius: 18, padding: 8, gap: 6 },
+  topCard: { position: "absolute", top: 6, left: 10, right: 10, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 2, borderColor: GREEN, borderRadius: 18, padding: 8, gap: 6 },
+  todayBar: { paddingTop: (StatusBar.currentHeight || 0) + 6, paddingBottom: 6, paddingHorizontal: 14, alignItems: "center", backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: "#D8E2DC" },
+  todayText: { fontSize: 15, fontWeight: "bold", color: GREEN },
   topRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   info: { fontSize: 24, color: GREEN, paddingHorizontal: 4 },
   topTitle: { fontWeight: "bold", color: "#164534", textAlign: "center" },
@@ -741,7 +736,7 @@ const styles = StyleSheet.create({
   demo: { backgroundColor: "white", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
   tabs: { flexDirection: "row", borderTopWidth: 2, borderColor: GREEN, paddingBottom: 20, backgroundColor: "#fff" },
   tab: { flex: 1, alignItems: "center", paddingVertical: 8 },
-  page: { padding: 18, paddingTop: (StatusBar.currentHeight || 40) + 16, gap: 10 },
+  page: { padding: 18, paddingTop: 16, gap: 10 },
   heading: { fontSize: 26, fontWeight: "bold", color: INK, textAlign: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, borderWidth: 2, borderColor: GREEN, borderRadius: 18, padding: 8, backgroundColor: "#fff" },
   rowName: { flex: 1, fontSize: 19, fontWeight: "bold", color: INK },
@@ -760,8 +755,8 @@ const styles = StyleSheet.create({
   storyRowIcon: { fontSize: 18, fontWeight: "bold", color: GREEN },
   audioBar: { alignSelf: "stretch", height: 8, borderRadius: 4, backgroundColor: "#ddd", overflow: "hidden" },
   audioFill: { height: 8, backgroundColor: GREEN },
-  playBtn: { flex: 1, alignItems: "center", backgroundColor: SAFFRON, borderWidth: 2, borderColor: INK, borderRadius: 30, padding: 14 },
-  playText: { fontSize: 19, fontWeight: "bold", color: INK },
+  playBtn: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: SAFFRON, borderWidth: 2, borderColor: INK, borderRadius: 30, padding: 14 },
+  playText: { fontSize: 19, fontWeight: "bold", color: INK, textAlign: "center" },
   ttsRow: { alignSelf: "stretch", flexDirection: "row", gap: 8, alignItems: "center" },
   stopBtn: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, borderColor: GREEN, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
   stopText: { fontSize: 20, color: GREEN, fontWeight: "bold" },
@@ -776,12 +771,9 @@ const styles = StyleSheet.create({
   recapItem: { width: "46%", alignItems: "center", borderWidth: 2, borderColor: "#d5ddd6", borderRadius: 16, paddingVertical: 10, paddingHorizontal: 6 },
   recapValue: { fontSize: 20, fontWeight: "bold", color: INK, textAlign: "center" },
   recapLabel: { fontSize: 13, color: "#4a5a50", textAlign: "center", marginTop: 2 },
-  welcomeBar: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingTop: (StatusBar.currentHeight || 30) + 10, paddingBottom: 10, backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: "#D8E2DC" },
-  brand: { fontSize: 22, fontWeight: "bold", color: GREEN },
-  welcomeBody: { flex: 1, justifyContent: "center", padding: 18, backgroundColor: "#F7F8F5" },
-  welcomeCard: { backgroundColor: "#fff", borderRadius: 20, borderWidth: 1, borderColor: "#D8E2DC", padding: 18, gap: 12, alignItems: "stretch" },
-  welcomeTitle: { fontSize: 22, fontWeight: "bold", color: "#164534", textAlign: "center" },
-  welcomeText: { fontSize: 16, color: "#5B6B62", textAlign: "center" },
+  emptyWrap: { flex: 1, justifyContent: "center", padding: 24, gap: 12, backgroundColor: "#F7F8F5" },
+  emptyTitle: { fontSize: 22, fontWeight: "bold", color: "#164534", textAlign: "center" },
+  emptyText: { fontSize: 16, color: "#5B6B62", textAlign: "center" },
   modalCenter: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, backgroundColor: "#0006" },
   confirmBox: { width: "100%", maxWidth: 420, backgroundColor: "#fff", borderRadius: 20, padding: 20, gap: 12 },
   confirmTitle: { fontSize: 21, fontWeight: "bold", color: "#164534" },

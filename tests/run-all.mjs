@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const scripts = ["map-validator.mjs", "map-end.test.mjs", "e2e.test.mjs", "back.test.mjs", "time.test.mjs", "season.test.mjs", "registration.test.mjs", "settings.test.mjs", "tts.test.mjs"];
+const scripts = ["map-validator.mjs", "map-end.test.mjs", "map-detail.test.mjs", "e2e.test.mjs", "back.test.mjs", "time.test.mjs", "registration.test.mjs", "settings.test.mjs", "tts.test.mjs"];
 const results = [];
 for (const script of scripts) {
   console.log(`\n===== ${script} =====`);

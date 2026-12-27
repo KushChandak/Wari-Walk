@@ -1,10 +1,9 @@
-// Settings: volumes, time of day, season, motion, text size, language, auto-read,
+// Settings: volumes, time of day, motion, text size, language, auto-read,
 // name/gender and reset progress. Everything persists through the app store.
 import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
 import { LANGUAGES, languageInfo } from "./i18n";
-import { SEASONS, TEXT_SIZES } from "./appState";
-import { getSeasonState } from "./mapEnv";
+import { TEXT_SIZES } from "./appState";
 import { tExtra } from "./i18n_extra";
 import MicButton from "./MicButton";
 import { BackBar } from "./YatraScreens";
@@ -18,7 +17,6 @@ export default function SettingsScreen({ app, T, lang, onBack, onSetting, onLang
   const [name, setName] = useState(p.name);
   const [gender, setGender] = useState(p.gender);
   const [saved, setSaved] = useState(false);
-  const seasonNow = getSeasonState(new Date(), s, { hasSeasons: true });
 
   const stepper = (key, labelKey) => (
     <View style={styles.settingRow}>
@@ -57,21 +55,6 @@ export default function SettingsScreen({ app, T, lang, onBack, onSetting, onLang
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{X("settings.time")}</Text>
           {toggle("followTime", "settings.followTime", "settings.followTimeHint")}
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{X("settings.season")}</Text>
-          {toggle("followSeason", "settings.followSeason", null)}
-          <Text style={styles.label}>{X("settings.manualSeason")}</Text>
-          <View style={styles.wrapRow}>
-            {SEASONS.map((k) => (
-              <Pressable key={k} testID={`season-${k}`} accessibilityRole="button" disabled={s.followSeason} onPress={() => onSetting("manualSeason", k)} style={[styles.chip, s.manualSeason === k && styles.chipSel, s.followSeason && { opacity: 0.5 }]}>
-                <Text style={[styles.chipText, s.manualSeason === k && { color: GREEN }]}>{X("settings.season." + k)}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text testID="season-current" style={styles.hint}>{X("settings.manualSeason")}: {X("settings.season." + seasonNow.season)}</Text>
-          <Text style={styles.hint}>{X("settings.seasonWinterNote")}</Text>
         </View>
 
         <View style={styles.card}>

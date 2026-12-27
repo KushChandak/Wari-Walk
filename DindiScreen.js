@@ -37,7 +37,7 @@ function mimeForUri(uri) {
   return Platform.OS === "web" ? "audio/webm" : "audio/mp4";
 }
 
-export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled, completed }) {
+export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled, completed, profileName, onOpenProfile, onOpenMember }) {
   const T = makeT(lang);
   const N = (n) => localizeDigits(lang, n);
   const formatTime = (ms) => {
@@ -434,7 +434,7 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled, 
 
   const selfFallback = {
     id: identity?.deviceId || "me",
-    name: identity?.name || T("you"),
+    name: identity?.name || profileName || T("you"),
     km: Math.floor(km),
     me: true,
   };
@@ -490,7 +490,11 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled, 
           const playingThis = from && playingCheer === from.id && audioStatus?.playing;
           return (
             <View key={m.id} style={styles.member}>
-              <View style={styles.row2}>
+              <Pressable
+                testID={m.me ? "dindi-member-you" : `dindi-member-${m.id}`}
+                style={styles.row2}
+                onPress={() => (m.me ? onOpenProfile && onOpenProfile() : onOpenMember && onOpenMember(m))}
+              >
                 <View style={[styles.avatar, { backgroundColor: COLORS[i % COLORS.length] }]}>
                   <Text style={styles.avatarText}>{(m.name || "?").trim().charAt(0).toUpperCase()}</Text>
                 </View>
@@ -501,7 +505,7 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled, 
                 <Text style={styles.km}>
                   {N(Math.floor(m.km))} {T("km")}
                 </Text>
-              </View>
+              </Pressable>
               <View style={styles.bar}>
                 <View style={[styles.fill, { width: `${Math.min(100, (m.km / endKm) * 100)}%` }]} />
               </View>
@@ -661,7 +665,7 @@ export default function DindiScreen({ lang, km, endKm, joinCode, onJoinHandled, 
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 18, paddingTop: (StatusBar.currentHeight || 40) + 16, gap: 10 },
+  page: { padding: 18, paddingTop: 16, gap: 10 },
   heading: { fontSize: 26, fontWeight: "bold", color: INK, textAlign: "center" },
   white: { color: "white" },
   total: { backgroundColor: GREEN, borderRadius: 22, padding: 14, alignItems: "center" },

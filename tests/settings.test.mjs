@@ -22,6 +22,14 @@ const init = `(() => {
 async function press(page, testid, times = 1) {
   for (let i = 0; i < times; i++) { await page.click(`[data-testid="${testid}"]`); await page.waitForTimeout(40); }
 }
+async function openSettings(page) {
+  await page.click('[data-testid="tab-2"]');
+  await page.waitForSelector('[data-testid="dindi-member-you"]');
+  await page.click('[data-testid="dindi-member-you"]');
+  await page.waitForSelector('[data-testid="screen-profile"]');
+  await page.click('[data-testid="open-settings"]');
+  await page.waitForSelector('[data-testid="screen-settings"]');
+}
 
 try {
   const { context, page, problems } = await newPage(browser, { initScript: init });
@@ -32,15 +40,14 @@ try {
   // make some progress first so reset has something to clear
   await page.evaluate(() => window.__wari.startYatra("kedarnath"));
   await page.waitForSelector('[data-testid="map-svg"]');
-  await page.click('[data-testid="walk-btn"]');
+  await page.evaluate(() => window.__wari.addSteps(100));
   await page.waitForTimeout(150);
   await page.click('[data-testid="end-yatra-btn"]');
   await page.waitForSelector('[data-testid="end-modal"]');
   await page.click('[data-testid="modal-confirm"]');
-  await page.waitForSelector('[data-testid="choose-yatra-btn"]');
+  await page.waitForSelector('[data-testid="screen-yatras"]');
 
-  await page.click('[data-testid="open-settings"]');
-  await page.waitForSelector('[data-testid="screen-settings"]');
+  await openSettings(page);
 
   // volumes via steppers
   await press(page, "masterVolume-minus", 4);
@@ -51,9 +58,9 @@ try {
   check(st.masterVolume === 40 && st.voiceVolume === 60 && st.sfxVolume === 20, "volume steppers saved to state");
 
   // toggles
-  for (const id of ["toggle-follow-time", "toggle-follow-season", "toggle-reduce-motion", "toggle-wind", "toggle-auto-read"]) await page.click(`[data-testid="${id}"]`);
+  for (const id of ["toggle-follow-time", "toggle-reduce-motion", "toggle-wind", "toggle-auto-read"]) await page.click(`[data-testid="${id}"]`);
   st = await page.evaluate(() => window.__wari.getState().settings);
-  check(st.followTime === false && st.followSeason === false && st.reduceMotion === true && st.wind === false && st.autoRead === true, "all toggles saved to state");
+  check(st.followTime === false && st.reduceMotion === true && st.wind === false && st.autoRead === true, "all toggles saved to state");
   check((await page.getAttribute('[data-testid="toggle-reduce-motion"]', "aria-checked")) === "true", "toggle reflects its state");
 
   // text size
@@ -71,22 +78,23 @@ try {
   // persistence after reload
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__wariReady === true);
-  await page.waitForSelector('[data-testid="screen-home"]');
-  await page.click('[data-testid="open-settings"]');
-  await page.waitForSelector('[data-testid="screen-settings"]');
+  await page.waitForSelector('[data-testid="screen-yatras"]');
+  await openSettings(page);
   st = await page.evaluate(() => window.__wari.getState().settings);
   check(st.masterVolume === 40 && st.voiceVolume === 60 && st.sfxVolume === 20, "volumes persist after reload");
-  check(st.followTime === false && st.followSeason === false && st.reduceMotion === true && st.wind === false && st.autoRead === true, "toggles persist after reload");
+  check(st.followTime === false && st.reduceMotion === true && st.wind === false && st.autoRead === true, "toggles persist after reload");
   check(st.textSize === "xl", "text size persists after reload");
   check((await page.textContent('[data-testid="masterVolume-value"]')) === "40%", "stepper UI restored after reload");
   check((await page.inputValue('[data-testid="settings-name-input"]')) === "Aaji", "name restored after reload");
 
   // auto-read: opening a story starts speaking by itself
   await page.click('[data-testid="back-btn"]');
-  await page.waitForSelector('[data-testid="choose-yatra-btn"]');
+  await page.waitForSelector('[data-testid="screen-profile"]');
+  await page.click('[data-testid="tab-0"]');
+  await page.waitForSelector('[data-testid="screen-yatras"]');
   await page.evaluate(() => window.__wari.startYatra("char-dham"));
   await page.waitForSelector('[data-testid="map-svg"]');
-  await page.click('[data-testid="open-stories"]');
+  await page.click('[data-testid="tab-1"]');
   await page.waitForSelector('[data-testid="story-stop-0"]');
   await page.click('[data-testid="story-stop-0"]');
   await page.waitForSelector('[data-testid="story-sheet"]');
@@ -111,9 +119,8 @@ try {
   await page.click('[data-testid="end-yatra-btn"]');
   await page.waitForSelector('[data-testid="end-modal"]');
   await page.click('[data-testid="modal-confirm"]');
-  await page.waitForSelector('[data-testid="choose-yatra-btn"]');
-  await page.click('[data-testid="open-settings"]');
-  await page.waitForSelector('[data-testid="screen-settings"]');
+  await page.waitForSelector('[data-testid="screen-yatras"]');
+  await openSettings(page);
   await page.click('[data-testid="reset-progress-btn"]');
   await page.waitForSelector('[data-testid="reset-modal-1"]');
   check((await page.evaluate(() => window.__wari.getState().history.length)) === 2, "first confirmation does not reset yet");
