@@ -1,8 +1,0 @@
-dindi.db
-__pycache__/
-.venv/
-*.pyc
-dubbed/
-audio/
-assistant_audio/
-*.zip
