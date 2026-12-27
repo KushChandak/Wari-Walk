@@ -114,6 +114,7 @@ try {
   check(chime.length === 1 && Math.abs(chime[0].volume - 0.08) < 0.001, "chime volume = master × sfx (0.4 × 0.2 = 0.08), got " + JSON.stringify(chime));
   if (await page.isVisible('[data-testid="story-sheet"]')) { await page.click('[data-testid="story-sheet"] [data-testid="back-btn"]'); await page.waitForTimeout(250); }
   if (await page.isVisible('[data-testid="recap-back"]')) { await page.click('[data-testid="recap-back"]'); await page.waitForTimeout(200); }
+  if (await page.isVisible('[data-testid="checkin-modal"]')) { await page.click('[data-testid="checkin-later"]'); await page.waitForTimeout(150); }
 
   // reset progress with double confirmation
   await page.click('[data-testid="end-yatra-btn"]');

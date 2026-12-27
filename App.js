@@ -8,6 +8,9 @@ import { PILGRIMAGES, PILGRIMAGE_IDS } from "./pilgrimages";
 import { MAP_YATRAS } from "./mapYatras";
 import { useDailySteps } from "./useDailySteps";
 import DindiScreen from "./DindiScreen";
+import AssistantScreen from "./AssistantScreen";
+import AssistantOrb from "./AssistantOrb";
+import { loadCheckin, loadTrusted, saveCheckin, saveTrusted } from "./assistant";
 import RegisterScreen from "./RegisterScreen";
 import { YatraListScreen, YatraDetailsScreen } from "./YatraScreens";
 import ProfileScreen from "./ProfileScreen";
@@ -63,6 +66,12 @@ export default function App() {
   const [now, setNow] = useState(Date.now());
   const [today, setToday] = useState(localDateString());
   const [toast, setToast] = useState("");
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantMood, setAssistantMood] = useState(null);
+  const [checkin, setCheckin] = useState(false);
+  const [mood, setMood] = useState(null);
+  const [trusted, setTrusted] = useState({ name: "", phone: "" });
+  const [checkinLoaded, setCheckinLoaded] = useState(false);
   const mapRef = useRef(null);
   const player = useAudioPlayer(null);
   const audioStatus = useAudioPlayerStatus(player);
@@ -78,6 +87,11 @@ export default function App() {
   const prevYatra = useRef(null);
   const lastSynced = useRef(null);
   const toastTimer = useRef(null);
+  const checkinDate = useRef(null);
+  const checkinLoadedRef = useRef(false);
+  const pendingCheckin = useRef(false);
+  const registeredRef = useRef(false);
+  registeredRef.current = !!(app && app.registrationDone);
 
   // ---------- boot: load persisted state ----------
   useEffect(() => {
@@ -118,9 +132,33 @@ export default function App() {
 
   // ---------- effects ----------
   useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => { if (s === "active") setToday(localDateString()); });
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") {
+        setToday(localDateString());
+        maybeCheckin(false);
+      }
+    });
     return () => sub.remove();
   }, []);
+
+  // Load the trusted person and today's check-in from this phone
+  useEffect(() => {
+    loadTrusted().then((t) => { if (t.name) setTrusted(t); }).catch(() => {});
+    loadCheckin().then((c) => {
+      if (c) {
+        checkinDate.current = c.date;
+        if (c.date === localDateString()) setMood(c.mood);
+      }
+    }).catch(() => {}).finally(() => {
+      checkinLoadedRef.current = true;
+      setCheckinLoaded(true);
+    });
+  }, []);
+
+  // After 7 pm, ask how the day was (once a day)
+  useEffect(() => {
+    if (booted && app?.registrationDone && checkinLoaded) maybeCheckin(false);
+  }, [booted, app?.registrationDone, checkinLoaded]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(id);
@@ -176,7 +214,7 @@ export default function App() {
     }
     const reached = STOPS.findIndex((s) => s.km > prevKm.current && s.km <= km);
     prevKm.current = km;
-    if (reached >= 0) { setWalking(false); openStop(reached); }
+    if (reached >= 0) { setWalking(false); openStop(reached); pendingCheckin.current = true; }
     if (km >= END && !wasCompleted.current) { wasCompleted.current = true; setJustCompleted(true); setDindiNotify(true); }
     if (km < END) wasCompleted.current = false;
   }, [km, activeId, booted]);
@@ -229,6 +267,29 @@ export default function App() {
     setToast(text);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 2600);
+  }
+  function maybeCheckin(force) {
+    if (!registeredRef.current || !checkinLoadedRef.current) return;
+    if (checkinDate.current === localDateString()) return;
+    if (!force && new Date().getHours() < 19) return;
+    setCheckin(true);
+  }
+  function chooseMood(m) {
+    const date = localDateString();
+    checkinDate.current = date;
+    setMood(m);
+    saveCheckin(date, m).catch(() => {});
+    setCheckin(false);
+    setAssistantMood(m);
+    setAssistantOpen(true);
+  }
+  function openAssistant() {
+    setAssistantMood(null);
+    setAssistantOpen(true);
+  }
+  function handleSaveTrusted(t) {
+    setTrusted(t);
+    saveTrusted(t).catch(() => {});
   }
   function markHeard(id) {
     setHeard((old) => {
@@ -285,6 +346,10 @@ export default function App() {
   }
   function closeCard() {
     stopDubPolling(); stopSpeaking(); currentStoryId.current = null; player.pause(); loadedStory.current = null; setCard(null); setDub(null); setTtsState({ state: "idle", progress: 0 });
+    if (pendingCheckin.current) {
+      pendingCheckin.current = false;
+      maybeCheckin(true);
+    }
   }
   function playStory(stopIdx, idx) {
     const story = STORIES[stopIdx][idx];
@@ -477,6 +542,10 @@ export default function App() {
               : stepStatus === "denied" ? <Pressable onPress={() => (canAskAgain ? retrySteps() : Linking.openSettings())}><Text style={styles.stepNote}>{canAskAgain ? T("map.allowSteps") : T("map.allowStepsSettings")}</Text></Pressable>
               : <Text style={styles.stepNote}>{T("map.stepsUnavailable")}</Text>}
           </View>
+          <Pressable testID="assistant-open-btn" style={styles.assistantBtn} onPress={openAssistant}>
+            <AssistantOrb size={22} state="idle" animated={false} />
+            <Text style={styles.assistantBtnText}>{T("assistant.button")}</Text>
+          </Pressable>
           <Pressable style={styles.lang} onPress={() => setLangMenu(true)}><Text style={styles.greenText}>{languageInfo(lang).native} ▾</Text></Pressable>
           {completed ? <Pressable testID="open-recap" style={styles.demo} onPress={() => setRecapVisible(true)}><Text>🏁 {T("recap.title")}</Text></Pressable>
             : <Pressable testID="demo-walk" style={styles.demo} onPress={() => next >= 0 && setWalking(true)}><Text>{T("map.demoWalk")}</Text></Pressable>}
@@ -555,7 +624,7 @@ export default function App() {
             </View>
             {card === "about" ? (
               <>
-                <Text style={styles.story}>{T("about.art")}{"\n\n"}{T("about.audio")}{"\n"}{T("about.translations")}</Text>
+                <Text style={styles.story}>{T("about.art")}{"\n\n"}{T("about.audio")}{"\n"}{T("about.translations")}{"\n"}{T("about.assistant")}</Text>
                 <Pressable style={styles.secondaryBtn} onPress={() => { setCard(null); go("yatras"); }}><Text style={styles.secondaryBtnText}>{T("about.changeYatra")}</Text></Pressable>
                 <Pressable style={styles.close} onPress={closeCard}><Text style={[styles.white, styles.rowText]}>{T("close")}</Text></Pressable>
               </>
@@ -689,6 +758,48 @@ export default function App() {
         </View>
       </Modal>) : null}
 
+      {/* End of day / end of walk: "How was your day?" */}
+      <Modal visible={checkin} transparent animationType="slide" onRequestClose={() => setCheckin(false)}>
+        <View style={styles.shade}>
+          <View style={styles.sheet} testID="checkin-modal">
+            <View style={styles.sheetHandle} />
+            <Text style={styles.checkinTitle}>{T("checkin.title")}</Text>
+            <Text style={styles.checkinQuestion}>{T("checkin.question")}</Text>
+            <Pressable testID="checkin-good" style={styles.moodBtn} onPress={() => chooseMood("good")}>
+              <Text style={styles.moodEmoji}>😊</Text>
+              <Text style={styles.moodText}>{T("checkin.good")}</Text>
+            </Pressable>
+            <Pressable testID="checkin-okay" style={styles.moodBtn} onPress={() => chooseMood("okay")}>
+              <Text style={styles.moodEmoji}>🙂</Text>
+              <Text style={styles.moodText}>{T("checkin.okay")}</Text>
+            </Pressable>
+            <Pressable testID="checkin-not-good" style={styles.moodBtn} onPress={() => chooseMood("not_good")}>
+              <Text style={styles.moodEmoji}>😟</Text>
+              <Text style={styles.moodText}>{T("checkin.notGood")}</Text>
+            </Pressable>
+            <Pressable testID="checkin-later" style={styles.moodLater} onPress={() => setCheckin(false)}>
+              <Text style={styles.moodLaterText}>{T("checkin.later")}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Voice assistant */}
+      <AssistantScreen
+        visible={assistantOpen}
+        lang={lang}
+        context={{
+          km: Math.floor(km),
+          stepsToday: todaySteps,
+          nextStop: next >= 0 && yatra ? stopName(STOPS[next], lang) : yatra ? T(yatra.completeKey) : T("home.noActive"),
+          days,
+        }}
+        mood={assistantMood}
+        trusted={trusted}
+        onSaveTrusted={handleSaveTrusted}
+        onClose={() => setAssistantOpen(false)}
+      />
+
       {confirmModal()}
       {toast ? <View style={styles.toast} pointerEvents="none"><Text style={styles.toastText}>{toast}</Text></View> : null}
     </View>
@@ -724,6 +835,8 @@ const styles = StyleSheet.create({
   steps: { fontSize: 32, fontWeight: "bold", color: INK },
   stepNote: { fontSize: 15, fontWeight: "bold", color: INK, paddingVertical: 8 },
   small: { fontSize: 15 },
+  assistantBtn: { alignSelf: "flex-end", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 16, paddingLeft: 4, paddingRight: 14, paddingVertical: 2 },
+  assistantBtnText: { color: GREEN, fontWeight: "bold", fontSize: 16 },
   lang: { alignSelf: "flex-end", backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 },
   greenText: { color: GREEN, fontWeight: "bold", fontSize: 16 },
   langModal: { flex: 1, backgroundColor: "#0006" },
@@ -762,6 +875,14 @@ const styles = StyleSheet.create({
   stopText: { fontSize: 20, color: GREEN, fontWeight: "bold" },
   stampCount: { fontSize: 16, fontWeight: "bold", color: GREEN },
   close: { alignSelf: "stretch", alignItems: "center", backgroundColor: GREEN, borderRadius: 30, padding: 14 },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#DCE5DF", marginBottom: 4 },
+  checkinTitle: { fontSize: 25, fontWeight: "bold", color: INK, textAlign: "center" },
+  checkinQuestion: { fontSize: 15, color: "#5E6F66", textAlign: "center", marginBottom: 4 },
+  moodBtn: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#F4F8F5", borderRadius: 18, paddingVertical: 13, paddingHorizontal: 18 },
+  moodEmoji: { fontSize: 24 },
+  moodText: { fontSize: 19, fontWeight: "bold", color: INK },
+  moodLater: { paddingVertical: 8, paddingHorizontal: 12 },
+  moodLaterText: { fontSize: 16, fontWeight: "bold", color: "#5E6F66" },
   tabBadge: { position: "absolute", top: 4, right: 22, width: 12, height: 12, borderRadius: 6, backgroundColor: SAFFRON, borderWidth: 2, borderColor: INK },
   secondaryBtn: { alignSelf: "stretch", alignItems: "center", backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 30, padding: 12 },
   secondaryBtnText: { fontSize: 18, fontWeight: "bold", color: GREEN },

@@ -38,6 +38,10 @@ async function closeSheet(page) {
     await page.click('[data-testid="recap-back"]');
     await page.waitForTimeout(200);
   }
+  if (await page.isVisible('[data-testid="checkin-modal"]')) {
+    await page.click('[data-testid="checkin-later"]');
+    await page.waitForTimeout(150);
+  }
 }
 async function endViaUI(page) {
   await page.click('[data-testid="end-yatra-btn"]');

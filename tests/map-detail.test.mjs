@@ -12,6 +12,7 @@ const check = (cond, msg) => { checks.push([!!cond, msg]); if (!cond) failed++; 
 async function closeModals(page) {
   if (await page.isVisible('[data-testid="story-sheet"]')) { await page.click('[data-testid="story-sheet"] [data-testid="back-btn"]'); await page.waitForTimeout(150); }
   if (await page.isVisible('[data-testid="recap-back"]')) { await page.click('[data-testid="recap-back"]'); await page.waitForTimeout(150); }
+  if (await page.isVisible('[data-testid="checkin-modal"]')) { await page.click('[data-testid="checkin-later"]'); await page.waitForTimeout(150); }
 }
 
 try {
