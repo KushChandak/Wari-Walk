@@ -305,11 +305,6 @@ export default function AssistantScreen({ visible, lang, context, mood, trusted,
             onPress={recording ? stopAndSend : startRecording}
           >
             <AssistantOrb size={224} state={orbState} />
-            {recording && (
-              <View style={styles.stopBadge} pointerEvents="none">
-                <View style={styles.stopSquare} />
-              </View>
-            )}
           </Pressable>
 
           <View style={styles.statusRow}>
@@ -448,16 +443,6 @@ const styles = StyleSheet.create({
 
   center: { flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, paddingVertical: 8, gap: 8 },
   orbPress: { alignItems: "center", justifyContent: "center" },
-  stopBadge: {
-    position: "absolute",
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: "rgba(255,255,255,0.92)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stopSquare: { width: 15, height: 15, borderRadius: 3, backgroundColor: RED },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   status: { fontSize: 16, color: GREEN, textAlign: "center" },
 

@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { localizeDigits, makeT } from "./i18n";
 import { stopName } from "./i18n_extra";
+import { MAP_DECOR } from "./mapDecor";
 import MaleAvatar from "./MaleAvatar";
 
 const GREEN = "#1E5B43", SAFFRON = "#FFB347", INK = "#1F2A24";
@@ -72,6 +73,17 @@ export default function IllustratedMap({ yatra, km, lang, gender, reduceMotion, 
   const walkerX = walker.x - 52 - 48 * Math.max(0, (walker.t - 0.8) / 0.2);
   const next = STOPS.findIndex((stop) => stop.km > km);
   const follow = () => scroll.current?.scrollTo({ y: (walker.y + TOP_PAD) * s - height * 0.45, animated: false });
+  const decor = MAP_DECOR[yatra.id] || [];
+  // Decorations are drawn on the main map and on the flipped copies above/below it.
+  // offset = 0 for the main map, 1.5 for the top copy, 2998.5 for the bottom copy.
+  const decorLayer = (offset, flip) => decor.map((d, i) => (
+    <Image
+      key={`decor-${i}`}
+      source={d.img}
+      resizeMode="contain"
+      style={[place(d.x - d.w / 2, flip ? offset - d.y - d.h / 2 : d.y - d.h / 2, d.w, d.h), flip && { transform: [{ scaleY: -1 }] }]}
+    />
+  ));
 
   useEffect(() => { follow(); }, [km, s, height]);
 
@@ -82,6 +94,9 @@ export default function IllustratedMap({ yatra, km, lang, gender, reduceMotion, 
         <Image source={yatra.map} style={[place(0, -1498.5, 360, 1500), { transform: [{ scaleY: -1 }] }]} />
         <Image source={yatra.map} style={[place(0, 1498.5, 360, 1500), { transform: [{ scaleY: -1 }] }]} />
         <Image source={yatra.map} style={place(0, 0, 360, 1500)} />
+        {decorLayer(1.5, true)}
+        {decorLayer(2998.5, true)}
+        {decorLayer(0, false)}
         {!reduceMotion ? <RiverFrames frames={yatra.riverFrames} style={place(0, 0, 360, 1500)} /> : null}
 
         {STOPS.map((stop, i) => {

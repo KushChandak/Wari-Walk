@@ -38,6 +38,9 @@ yarn-error.*
 # TTS chunk cache
 .audio_cache/
 
+# CMake staging directory (kept at repo root to stay under Windows path limits)
+.cxx/
+
 # Mayura translation cache
 .translation_cache.json
 

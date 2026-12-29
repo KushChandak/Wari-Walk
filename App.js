@@ -433,9 +433,8 @@ export default function App() {
       testid: "end-modal", title: X("end.title"), text: X("end.text"), confirmLabel: X("end.confirm"), cancelLabel: X("end.cancel"),
       onConfirm: () => {
         stopDubPolling(); stopSpeaking(); player.pause(); loadedStory.current = null; currentStoryId.current = null;
-        const res = storeRef.current.endYatra();
+        storeRef.current.endYatra();
         setCard(null); setDub(null); setTab(0); setWalking(false); setRecapVisible(false); setJustCompleted(false); setDindiNotify(false);
-        if (res.ok) showToast(X(res.entry.status === "completed" ? "end.completedNote" : "end.endedEarlyNote"));
       },
     });
   }
@@ -536,15 +535,15 @@ export default function App() {
         />
         <View style={styles.topCard}>
           <View style={styles.topRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.topTitle, { fontSize: 17 * scale }]} numberOfLines={1}>{N(Math.floor(km))} / {N(END)} {T("km")}</Text>
-              <Text style={[styles.topSub, { fontSize: 13 * scale }]} numberOfLines={1}>{next < 0 ? T(yatra.completeKey) : T(yatra.nextKey, { name: stopName(STOPS[next], lang) })}</Text>
+            <View style={styles.topLeft}>
+              <Text style={[styles.topTitle, { fontSize: 18 * scale }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{N(Math.floor(km))} / {N(END)} {T("km")}</Text>
+              <Text style={[styles.topSub, { fontSize: 12.5 * scale }]} numberOfLines={1}>{next < 0 ? T(yatra.completeKey) : T(yatra.nextKey, { name: stopName(STOPS[next], lang) })}</Text>
             </View>
-            <Pressable testID="end-yatra-btn" style={styles.endBtn} onPress={askEnd}><Text style={styles.endText}>{X("home.endYatra")}</Text></Pressable>
+            <Pressable testID="yatra-switch-btn" style={styles.yatraChip} onPress={() => setYatraMenu(true)}>
+              <Text style={styles.yatraChipText} numberOfLines={1}>{tr(lang, T, yatra.titleKey)} ▾</Text>
+            </Pressable>
+            <Pressable testID="end-yatra-btn" style={styles.endBtn} onPress={askEnd}><Text style={styles.endText} numberOfLines={1}>{X("home.endYatra")}</Text></Pressable>
           </View>
-          <Pressable testID="yatra-switch-btn" style={styles.yatraChip} onPress={() => setYatraMenu(true)}>
-            <Text style={styles.yatraChipText} numberOfLines={1}>{tr(lang, T, yatra.titleKey)} ▾</Text>
-          </Pressable>
         </View>
         <View style={styles.footer} pointerEvents="box-none">
           <View style={styles.pill}>
@@ -865,13 +864,14 @@ export default function App() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "white" },
   white: { color: "white" },
-  topCard: { position: "absolute", top: 6, left: 10, right: 10, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 2, borderColor: GREEN, borderRadius: 18, padding: 8, gap: 6 },
+  topCard: { position: "absolute", top: 6, left: 10, right: 10, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 2, borderColor: GREEN, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 8 },
   todayBar: { paddingTop: (StatusBar.currentHeight || 0) + 6, paddingBottom: 6, paddingHorizontal: 14, alignItems: "center", backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: "#D8E2DC" },
   todayText: { fontSize: 15, fontWeight: "bold", color: GREEN },
-  topRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  topLeft: { flexShrink: 0, maxWidth: "46%" },
   info: { fontSize: 24, color: GREEN, paddingHorizontal: 4 },
-  topTitle: { fontWeight: "bold", color: "#164534", textAlign: "center" },
-  topSub: { color: "#4a5a50", textAlign: "center" },
+  topTitle: { fontWeight: "bold", color: "#164534", textAlign: "left" },
+  topSub: { color: "#4a5a50", textAlign: "left" },
   youBox: { borderWidth: 2, borderColor: "#D8E2DC", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: "#fff", maxWidth: 84 },
   youText: { fontWeight: "bold", color: "#164534", fontSize: 13 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: "#D8E2DC", alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
@@ -884,8 +884,8 @@ const styles = StyleSheet.create({
   walkText: { color: "#fff", fontWeight: "bold", fontSize: 14 },
   smallBtn: { backgroundColor: "#fff", borderWidth: 2, borderColor: GREEN, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
   smallBtnText: { color: GREEN, fontWeight: "bold", fontSize: 14 },
-  endBtn: { backgroundColor: "#fff", borderWidth: 2, borderColor: "#A33A2B", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
-  endText: { color: "#A33A2B", fontWeight: "bold", fontSize: 14 },
+  endBtn: { backgroundColor: "#fff", borderWidth: 2, borderColor: "#A33A2B", borderRadius: 12, paddingHorizontal: 9, paddingVertical: 7, flexShrink: 0 },
+  endText: { color: "#A33A2B", fontWeight: "bold", fontSize: 13.5 },
   footer: { position: "absolute", bottom: 8, left: 12, right: 12, alignItems: "center", gap: 8 },
   pill: { backgroundColor: "white", borderWidth: 2, borderColor: GREEN, borderRadius: 40, paddingHorizontal: 20 },
   steps: { fontSize: 32, fontWeight: "bold", color: INK },
@@ -961,8 +961,8 @@ const styles = StyleSheet.create({
   confirmCancelText: { color: GREEN, fontSize: 17, fontWeight: "bold" },
   toast: { position: "absolute", bottom: 90, left: 24, right: 24, alignItems: "center" },
   toastText: { backgroundColor: "#164534", color: "#fff", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, overflow: "hidden", fontSize: 15, textAlign: "center" },
-  yatraChip: { alignSelf: "flex-start", backgroundColor: "#EAF3EE", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
-  yatraChipText: { color: GREEN, fontWeight: "bold", fontSize: 13 },
+  yatraChip: { backgroundColor: "#EAF3EE", borderRadius: 999, borderWidth: 1, borderColor: "#CFE0D6", paddingHorizontal: 9, paddingVertical: 5, flexShrink: 1, minWidth: 0 },
+  yatraChipText: { color: GREEN, fontWeight: "bold", fontSize: 12 },
   startYatraBtn: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#fff", borderWidth: 2, borderColor: GREEN, borderRadius: 18, padding: 12 },
   startYatraImg: { width: 56, height: 56 },
   startYatraTitle: { fontSize: 19, fontWeight: "bold", color: "#164534" },
