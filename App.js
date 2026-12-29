@@ -92,6 +92,8 @@ export default function App() {
   const pendingCheckin = useRef(false);
   const registeredRef = useRef(false);
   registeredRef.current = !!(app && app.registrationDone);
+  const assistantOpenRef = useRef(false);
+  assistantOpenRef.current = assistantOpen;
 
   // ---------- boot: load persisted state ----------
   useEffect(() => {
@@ -270,6 +272,7 @@ export default function App() {
   function maybeCheckin(force) {
     if (!registeredRef.current || !checkinLoadedRef.current) return;
     if (checkinDate.current === localDateString()) return;
+    if (!force && assistantOpenRef.current) return;
     if (!force && new Date().getHours() < 19) return;
     setCheckin(true);
   }

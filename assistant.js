@@ -4,7 +4,7 @@
 // check), Sarvam 105B (the answer) and Bulbul (the spoken reply).
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
-import { DINDI_SERVER } from "./dindi";
+import { DINDI_SERVER, audioFormPart } from "./dindi";
 
 const TRUSTED_KEY = "wari-walk/trusted";
 const CHECKIN_KEY = "wari-walk/checkin";
@@ -70,7 +70,7 @@ export async function askAssistant({ deviceId, lang, audioUri, audioMime, text, 
       const blob = await (await fetch(audioUri)).blob();
       form.append("audio", blob, `voice.${ext}`);
     } else {
-      form.append("audio", { uri: audioUri, name: `voice.${ext}`, type: mime });
+      form.append("audio", audioFormPart(audioUri, `voice.${ext}`, mime));
     }
   }
 

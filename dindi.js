@@ -3,6 +3,7 @@
 // The server is hosted on PythonAnywhere. To point at another server, change
 // DINDI_SERVER below or set EXPO_PUBLIC_DINDI_SERVER when building.
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { File } from "expo-file-system";
 import { Platform } from "react-native";
 
 export const DINDI_SERVER = (
@@ -135,6 +136,15 @@ export function markCheerHeard(id, deviceId) {
   });
 }
 
+// A recorded file as a multipart part for Expo's fetch (the global fetch on
+// SDK 59). Expo's fetch reads native file parts through bytes(); the old
+// React Native { uri, name, type } shape throws "Unsupported FormDataPart
+// implementation" before anything is uploaded.
+export function audioFormPart(uri, name, mime) {
+  const file = new File(uri);
+  return { name, type: mime, bytes: () => file.bytes() };
+}
+
 // Upload a recorded voice cheer. `uri` is a file:// path on Android and a
 // blob: URL on web; `mime` is audio/mp4 on Android and audio/webm on web.
 export async function sendCheer({ fromId, toId, uri, mime }) {
@@ -147,7 +157,7 @@ export async function sendCheer({ fromId, toId, uri, mime }) {
     const blob = await (await fetch(uri)).blob();
     form.append("audio", blob, `cheer.${ext}`);
   } else {
-    form.append("audio", { uri, name: `cheer.${ext}`, type: mime });
+    form.append("audio", audioFormPart(uri, `cheer.${ext}`, mime));
   }
 
   const controller = new AbortController();
