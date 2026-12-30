@@ -107,4 +107,4 @@ The app talks to the server at `https://jeeduel.pythonanywhere.com` by default; 
 
 ## Team
 
-Kush Chandak, Mumbai.
+Kush and Arjun, Mumbai
